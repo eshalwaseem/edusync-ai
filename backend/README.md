@@ -62,7 +62,7 @@ The same checks run in CI on every pull request:
 
 ```bash
 ruff check .
-pytest
+pytest --cov          # also shows test coverage; fails below 70% (NFR-028)
 ```
 
 One test runs against a real PostgreSQL and is skipped unless `TEST_DATABASE_URL` is set, e.g.

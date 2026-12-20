@@ -1,0 +1,49 @@
+part of 'auth_bloc.dart';
+
+sealed class AuthEvent extends Equatable {
+  const AuthEvent();
+
+  @override
+  List<Object?> get props => [];
+}
+
+final class AuthSignInRequested extends AuthEvent {
+  const AuthSignInRequested({
+    required this.email,
+    required this.password,
+    this.universityCode = '',
+  });
+
+  final String email;
+  final String password;
+
+  final String universityCode;
+
+  @override
+  List<Object?> get props => [email, password, universityCode];
+
+  @override
+  String toString() =>
+      'AuthSignInRequested(email: $email, code: $universityCode, password: ***)';
+}
+
+final class AuthSignOutRequested extends AuthEvent {
+  const AuthSignOutRequested();
+}
+
+final class AuthPasswordChanged extends AuthEvent {
+  const AuthPasswordChanged();
+}
+
+final class _AuthSessionChanged extends AuthEvent {
+  const _AuthSessionChanged(this.hasSession);
+
+  final bool hasSession;
+
+  @override
+  List<Object?> get props => [hasSession];
+}
+
+final class _AuthProfileRequested extends AuthEvent {
+  const _AuthProfileRequested();
+}

@@ -14,3 +14,11 @@ select = ["E", "F", "W", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.coverage.report]
+# NFR-028: at least 70% line coverage; CI fails below this.
+fail_under = 70
+show_missing = true

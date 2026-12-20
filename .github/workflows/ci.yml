@@ -37,7 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: edusync_ai
     steps:
       - uses: actions/checkout@v4
 
@@ -52,4 +52,5 @@ jobs:
         run: flutter analyze
 
       - name: Run Flutter tests
-        run: flutter test
+        run: |
+          if [ -d test ]; then flutter test; else echo "No Flutter tests yet, skipping"; fi

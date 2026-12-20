@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: edusync-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-edusync}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edusync_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-edusync}
+    ports:
+      # Host port for local tools (pgAdmin, DBeaver, psql). Change POSTGRES_PORT if 5432 is taken.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    image: edusync-api:dev
+    container_name: edusync-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Inside Docker the database is reached by its service name, "db".
+      DATABASE_URL: postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD:-edusync_dev_password}@db:5432/${POSTGRES_DB:-edusync}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

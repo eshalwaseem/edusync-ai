@@ -5,7 +5,7 @@ typedef ProfileLoader = Future<Map<String, dynamic>> Function();
 
 
 class ProfileRepository {
-  ProfileRepository({required ProfileLoader load}) : _load = load;
+  ProfileRepository({required this._load});
 
   factory ProfileRepository.fromApi(ApiClient api) =>
       ProfileRepository(load: () => api.getJson('me'));

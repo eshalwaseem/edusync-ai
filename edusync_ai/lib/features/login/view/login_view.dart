@@ -11,27 +11,18 @@ class LoginView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Full screen height. It does not change when the keyboard opens, so the
-    // layout and its scale stay the same while typing.
     final screenHeight = MediaQuery.sizeOf(context).height;
 
     return Scaffold(
       backgroundColor: AppColors.pageBackground,
       body: GestureDetector(
-        // Tap anywhere outside a field to close the keyboard.
         onTap: () => FocusScope.of(context).unfocus(),
         behavior: HitTestBehavior.translucent,
-        // Without the keyboard the content is exactly one screen tall, so
-        // there is nothing to scroll. With the keyboard open the visible
-        // area shrinks and the focused field is scrolled into view.
         child: SingleChildScrollView(
-          // Clamping: no bounce, so a screen that fits does not move.
           physics: const ClampingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: FitToHeight(
             height: screenHeight,
-            // Short phones (iPhone SE, small Androids) skip the info card so
-            // the rest can stay at a readable size.
             child: _LoginContent(showInfoCard: screenHeight >= 700),
           ),
         ),

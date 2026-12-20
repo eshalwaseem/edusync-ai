@@ -1,6 +1,5 @@
 import '../../features/auth/models/user_role.dart';
 
-/// Every route path in one place.
 abstract final class Routes {
   static const splash = '/splash';
   static const login = '/login';

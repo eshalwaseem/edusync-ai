@@ -53,8 +53,6 @@ class _RoleTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Each tab draws on its own Material so the tap ripple (InkWell)
-    // always has a Material behind it.
     return Semantics(
       button: true,
       selected: selected,

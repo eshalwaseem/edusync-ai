@@ -62,8 +62,6 @@ class LoginForm extends StatelessWidget {
             decoration: loginFieldDecoration(hint: 'e.g. DSU'),
           ),
           const SizedBox(height: 4),
-          // TODO(AUTH-03): show the university name and domain returned by
-          // GET /api/v1/universities/lookup, e.g. "DHA Suffa University • dsu.edu.pk".
           Text(
             form.normalizedCode.isEmpty
                 ? 'Leave empty to use your email domain.'

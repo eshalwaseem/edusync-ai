@@ -15,9 +15,8 @@ part 'auth_state.dart';
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({
     required AuthGateway gateway,
-    required ProfileRepository profiles,
+    required this._profiles,
   })  : _gateway = gateway,
-        _profiles = profiles,
         super(
           gateway.hasSession
               ? const AuthState.authenticated()

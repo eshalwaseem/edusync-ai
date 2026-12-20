@@ -17,7 +17,7 @@ Future<void> bootstrap() async {
 
   await Supabase.initialize(
     url: AppEnv.supabaseUrl,
-    anonKey: AppEnv.supabaseAnonKey,
+    publishableKey: AppEnv.supabaseAnonKey,
   );
 
   runApp(

@@ -31,9 +31,7 @@ class FitToHeight extends SingleChildRenderObjectWidget {
 }
 
 class RenderFitToHeight extends RenderProxyBox {
-  RenderFitToHeight({required double height, required double minScale})
-      : _height = height,
-        _minScale = minScale;
+  RenderFitToHeight({required this._height, required this._minScale});
 
   double _height;
   double get height => _height;

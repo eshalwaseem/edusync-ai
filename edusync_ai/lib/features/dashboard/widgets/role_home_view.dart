@@ -71,7 +71,7 @@ class RoleHomeView extends StatelessWidget {
                 child: ListView.separated(
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   itemCount: state.items.length,
-                  separatorBuilder: (_, __) =>
+                  separatorBuilder: (_, _) =>
                       const SizedBox(height: AppSpacing.md),
                   itemBuilder: (context, index) {
                     final item = state.items[index];

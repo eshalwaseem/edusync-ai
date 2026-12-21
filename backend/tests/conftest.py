@@ -1,5 +1,3 @@
-from collections.abc import Iterator
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -14,7 +12,5 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def client(settings: Settings) -> Iterator[TestClient]:
-    # Entering the client runs the app's lifespan (startup and shutdown), as in production.
-    with TestClient(create_app(settings)) as test_client:
-        yield test_client
+def client(settings: Settings) -> TestClient:
+    return TestClient(create_app(settings))

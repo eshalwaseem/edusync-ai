@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:edusync_ai/core/config/env.dart';
+import '../../../lib/core/config/env.dart';
 
 void main() {
   group('Env Configuration Tests', () {

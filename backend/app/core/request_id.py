@@ -26,7 +26,6 @@ def get_request_id(request: Request) -> str:
 
 
 class RequestIdMiddleware:
-
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 

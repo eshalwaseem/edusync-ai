@@ -44,7 +44,6 @@ Pagination = Annotated[PageParams, Depends(get_page_params)]
 
 
 class Page(BaseModel, Generic[T]):
-
     items: list[T]
     page: int = Field(ge=1)
     page_size: int = Field(ge=1, le=MAX_PAGE_SIZE)

@@ -8,8 +8,6 @@ _CONTROL_CHARS_NO_NEWLINE = re.compile(r"[\x00-\x1f\x7f]")
 
 
 class RequestModel(BaseModel):
-   
-
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
@@ -32,7 +30,6 @@ def _lower(value: str) -> str:
 def _trim_upper(value: object) -> object:
     # Runs before the pattern check, so "dsu" is accepted as "DSU".
     return value.strip().upper() if isinstance(value, str) else value
-
 
 
 EmailAddress = Annotated[

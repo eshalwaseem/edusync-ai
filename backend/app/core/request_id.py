@@ -1,6 +1,3 @@
-"""Request IDs: every request gets one, returned in the X-Request-ID header,
-included in every error body and written to the logs (API conventions, IF-18)."""
-
 import logging
 import re
 import time
@@ -13,8 +10,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
-# A client may send its own ID (e.g. to trace a call end to end); anything that
-# does not look like a safe, short token is replaced with a fresh one.
 _VALID_CLIENT_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
@@ -31,9 +26,6 @@ def get_request_id(request: Request) -> str:
 
 
 class RequestIdMiddleware:
-    """Pure ASGI middleware, so the ID is set before any handler (including
-    exception handlers) runs and the header is added to every response."""
-
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 

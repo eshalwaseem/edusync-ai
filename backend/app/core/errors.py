@@ -1,11 +1,3 @@
-"""One error format for every response (API conventions, IF-18; SEC-05):
-
-    {"code": "...", "message": "...", "details": {...} | null, "request_id": "..."}
-
-FastAPI's default error bodies are replaced so clients only ever see this shape,
-and responses never contain stack traces.
-"""
-
 import logging
 from typing import Any
 
@@ -46,7 +38,6 @@ class ApiError(Exception):
         self.headers = headers
 
 
-# Default code and user-safe message for plain HTTP errors (e.g. unknown routes).
 _STATUS_DEFAULTS: dict[int, tuple[str, str]] = {
     400: ("bad_request", "The request could not be processed."),
     401: ("unauthenticated", "Please sign in again."),
@@ -79,7 +70,6 @@ def error_response(
 
 
 def _field_path(loc: tuple[Any, ...]) -> str:
-    # ("body", "student", "registration_no") -> "student.registration_no"
     if not loc:
         return ""
     parts = [str(p) for p in loc if p not in ("body", "query", "path", "header", "cookie")]

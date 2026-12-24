@@ -19,7 +19,6 @@ class EduSyncApp extends StatefulWidget {
 
   final AuthGateway authGateway;
 
-  /// Optional for tests; by default built from [AppEnv.apiV1].
   final ApiClient? apiClient;
 
   @override

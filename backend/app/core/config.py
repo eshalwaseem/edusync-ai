@@ -1,9 +1,3 @@
-"""Application settings, read from environment variables (and a local .env file).
-
-Every setting can be overridden with an environment variable of the same name in
-upper case, e.g. APP_ENV=production. See .env.example for the full list.
-"""
-
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -18,7 +12,6 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
-        # An empty value in .env (e.g. DATABASE_URL=) means "not set".
         env_ignore_empty=True,
     )
 
@@ -27,16 +20,12 @@ class Settings(BaseSettings):
     app_env: Literal["development", "staging", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
-    # Comma-separated list of allowed browser origins, e.g.
-    # CORS_ORIGINS=http://localhost:3000,https://app.edusync.example
     cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
-
-    # PostgreSQL, e.g. postgresql://user:password@host:5432/edusync
-    # (local: the docker-compose "db" service; hosted: the Supabase connection string).
     database_url: SecretStr | None = None
     database_connect_timeout_seconds: float = 3.0
 
-    # Filled in by the Supabase Auth integration task.
+    max_request_body_bytes: int = Field(default=1_048_576, ge=1024)
+
     supabase_url: str | None = None
     supabase_jwt_secret: SecretStr | None = None
 

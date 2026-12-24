@@ -1,0 +1,74 @@
+import 'package:edusync_ai/core/router/redirect.dart';
+import 'package:edusync_ai/core/router/routes.dart';
+import 'package:edusync_ai/features/auth/bloc/auth_bloc.dart';
+import 'package:edusync_ai/features/auth/models/user_role.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('resolveRedirect', () {
+    test('unknown session waits on the splash screen', () {
+      const s = AuthState.unknown();
+      expect(resolveRedirect(s, Routes.splash), isNull);
+      expect(resolveRedirect(s, Routes.student), Routes.splash);
+    });
+
+    test('signed-out user is sent to login but may open public routes', () {
+      const s = AuthState.unauthenticated();
+      expect(resolveRedirect(s, Routes.splash), Routes.login);
+      expect(resolveRedirect(s, Routes.admin), Routes.login);
+      expect(resolveRedirect(s, Routes.login), isNull);
+      expect(resolveRedirect(s, Routes.forgotPassword), isNull);
+    });
+
+    test('signed in without a loaded profile waits on the splash', () {
+      const s = AuthState.authenticated();
+      expect(resolveRedirect(s, Routes.login), Routes.splash);
+      expect(resolveRedirect(s, Routes.splash), isNull);
+    });
+
+    test('each role lands on its own home after login', () {
+      expect(
+        resolveRedirect(
+          const AuthState.authenticated(role: UserRole.student),
+          Routes.login,
+        ),
+        Routes.student,
+      );
+      expect(
+        resolveRedirect(
+          const AuthState.authenticated(role: UserRole.teacher),
+          Routes.splash,
+        ),
+        Routes.teacher,
+      );
+      expect(
+        resolveRedirect(
+          const AuthState.authenticated(role: UserRole.universityAdmin),
+          Routes.login,
+        ),
+        Routes.admin,
+      );
+    });
+
+    test('a role cannot open another role area (FR-050)', () {
+      const s = AuthState.authenticated(role: UserRole.student);
+      expect(resolveRedirect(s, Routes.admin), Routes.student);
+      expect(resolveRedirect(s, '${Routes.teacher}/courses'), Routes.student);
+      expect(resolveRedirect(s, '${Routes.student}/courses/42'), isNull);
+    });
+
+    test('must-change-password allows only the change screen (FR-006)', () {
+      const s = AuthState.authenticated(
+        role: UserRole.teacher,
+        mustChangePassword: true,
+      );
+      expect(resolveRedirect(s, Routes.teacher), Routes.changePassword);
+      expect(resolveRedirect(s, Routes.changePassword), isNull);
+    });
+
+    test('after the password change the user leaves the change screen', () {
+      const s = AuthState.authenticated(role: UserRole.teacher);
+      expect(resolveRedirect(s, Routes.changePassword), Routes.teacher);
+    });
+  });
+}

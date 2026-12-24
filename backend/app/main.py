@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import API_V1_PREFIX, Settings, get_settings
 from app.core.errors import ErrorResponse, register_exception_handlers
 from app.core.logging import configure_logging
@@ -30,7 +31,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         elif await app.state.db.ping():
             logger.info("Connected to PostgreSQL")
         else:
-            # Start anyway: the health check reports it and the pool reconnects later.
             logger.error("PostgreSQL is not reachable at startup")
         try:
             yield
@@ -58,7 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_headers=["*"],
             expose_headers=[REQUEST_ID_HEADER],
         )
-    # Added last so it runs first: every response, including CORS and errors, gets an ID.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(RequestIdMiddleware)
 
     register_exception_handlers(app)

@@ -18,7 +18,7 @@ void main() {
         const ProfileState(status: ProfileStatus.loading),
         ProfileState(status: ProfileStatus.loaded, profile: profile),
       ],
-      verify: (cubit) => expect(cubit.state.profile?.firstName, 'Eshaal'),
+      verify: (cubit) => expect(cubit.state.profile?.firstName, 'Hafsa'),
     );
 
     blocTest<ProfileCubit, ProfileState>(

@@ -26,8 +26,12 @@ class Settings(BaseSettings):
 
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024)
 
+    # Supabase Auth (AUTH-04). Access tokens are verified with the project's
+    # public signing keys (JWKS at SUPABASE_URL), or with SUPABASE_JWT_SECRET
+    # for projects that still use the legacy shared secret.
     supabase_url: str | None = None
     supabase_jwt_secret: SecretStr | None = None
+    supabase_jwt_audience: str = "authenticated"
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -61,6 +65,13 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+asyncpg://" + url[len(prefix) :]
         return url
+
+    @property
+    def supabase_auth_url(self) -> str | None:
+        """Base URL of Supabase Auth, e.g. https://<ref>.supabase.co/auth/v1."""
+        if not self.supabase_url:
+            return None
+        return self.supabase_url.rstrip("/") + "/auth/v1"
 
     @property
     def docs_enabled(self) -> bool:

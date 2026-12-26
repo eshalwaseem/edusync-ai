@@ -11,6 +11,7 @@ from app.core.config import API_V1_PREFIX, Settings, get_settings
 from app.core.errors import ErrorResponse, register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
+from app.core.security import TokenVerifier
 from app.db.database import Database
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         responses={"default": {"model": ErrorResponse, "description": "Standard error"}},
     )
     app.dependency_overrides[get_settings] = lambda: settings
+    # Verifies Supabase access tokens (AUTH-04); None until Supabase is configured.
+    app.state.token_verifier = TokenVerifier.from_settings(settings)
+    if app.state.token_verifier is None:
+        logger.warning("SUPABASE_URL is not set; protected endpoints answer 503")
 
     if settings.cors_origins:
         app.add_middleware(

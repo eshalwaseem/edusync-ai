@@ -18,7 +18,7 @@ Map<String, dynamic> meJson({
 
 ProfileRepository fakeProfiles({Map<String, dynamic>? json, Object? error}) =>
     ProfileRepository(
-      load: () async {
+      load: (_) async {
         if (error != null) throw error;
         return json ?? meJson();
       },

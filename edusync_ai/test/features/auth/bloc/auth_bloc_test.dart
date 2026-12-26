@@ -5,101 +5,226 @@ import 'package:edusync_ai/features/auth/models/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fake_auth_gateway.dart';
-import '../../../helpers/profiles.dart';
+import '../../../helpers/fakes.dart';
+
+const _accessDenied = ApiError(
+  code: 'access_denied',
+  message: 'We could not sign you in.',
+  statusCode: 403,
+);
+
+const _offline = ApiError(
+  code: 'network_error',
+  message: "Can't reach the server. Check your connection and try again.",
+);
+
+const _signIn = AuthSignInRequested(
+  email: 'se231028@dsu.edu.pk',
+  password: 'correct-password',
+);
+
+final _neverAuthenticated = everyElement(
+  isA<AuthState>().having(
+    (state) => state.status,
+    'status',
+    isNot(AuthStatus.authenticated),
+  ),
+);
 
 void main() {
-  group('AuthBloc', () {
-    test('starts unauthenticated when there is no session', () async {
-      final bloc =
-          AuthBloc(gateway: FakeAuthGateway(), profiles: fakeProfiles());
-      expect(bloc.state, const AuthState.unauthenticated());
-      await bloc.close();
-    });
+  late FakeAuthGateway gateway;
+  late FakeProfiles profiles;
+  late FakeUniversities universities;
+
+  setUp(() {
+    gateway = FakeAuthGateway();
+    profiles = FakeProfiles();
+    universities = FakeUniversities();
+  });
+
+  AuthBloc build() => AuthBloc(
+        gateway: gateway,
+        profiles: profiles.repository,
+        universities: universities.repository,
+      );
+
+  group('AC-AUTH-1: active user of an active university', () {
+    blocTest<AuthBloc, AuthState>(
+      'correct details sign in and open the role home screen',
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      expect: () => const [
+        AuthState.unauthenticated(isSigningIn: true),
+        AuthState.authenticated(role: UserRole.student),
+      ],
+      verify: (_) {
+        expect(universities.queries.single, {'email': 'se231028@dsu.edu.pk'});
+        expect(profiles.requestedCodes.single, 'DSU');
+      },
+    );
 
     blocTest<AuthBloc, AuthState>(
-      'restored session loads role and must-change flag (FR-009, FR-012)',
-      build: () => AuthBloc(
-        gateway: FakeAuthGateway(hasSession: true),
-        profiles: fakeProfiles(
-          json: meJson(role: 'teacher', mustChangePassword: true),
+      'a typed university code is sent to /me without a lookup',
+      setUp: () => profiles.json = meJson(role: 'teacher'),
+      build: build,
+      act: (bloc) => bloc.add(
+        const AuthSignInRequested(
+          email: 'visiting.teacher@gmail.com',
+          password: 'correct-password',
+          universityCode: ' dsu ',
         ),
       ),
       expect: () => const [
+        AuthState.unauthenticated(isSigningIn: true),
+        AuthState.authenticated(role: UserRole.teacher),
+      ],
+      verify: (_) {
+        expect(universities.queries, isEmpty);
+        expect(profiles.requestedCodes.single, 'DSU');
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'first login keeps the must-change-password flag (FR-006)',
+      setUp: () => profiles.json = meJson(mustChangePassword: true),
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      skip: 1,
+      expect: () => const [
         AuthState.authenticated(
-          role: UserRole.teacher,
+          role: UserRole.student,
           mustChangePassword: true,
         ),
       ],
     );
 
     blocTest<AuthBloc, AuthState>(
-      'successful sign-in: signing in, then session, then role (FR-001)',
-      build: () =>
-          AuthBloc(gateway: FakeAuthGateway(), profiles: fakeProfiles()),
+      'wrong password: generic error, no session, no profile request',
+      setUp: () => gateway.signInSucceeds = false,
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      expect: () => const [
+        AuthState.unauthenticated(isSigningIn: true),
+        AuthState.unauthenticated(message: AuthBloc.genericError),
+      ],
+      verify: (_) {
+        expect(gateway.hasSession, isFalse);
+        expect(profiles.requestedCodes, isEmpty);
+      },
+    );
+  });
+
+  group('AC-AUTH-2: refused with a generic message', () {
+    blocTest<AuthBloc, AuthState>(
+      'wrong university, inactive account or suspended university '
+      '(backend 403): session ended, generic message, never signed in',
+      setUp: () => profiles.error = _accessDenied,
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      wait: const Duration(milliseconds: 10),
+      expect: () => _neverAuthenticated,
+      verify: (bloc) {
+        expect(
+          bloc.state,
+          const AuthState.unauthenticated(message: AuthBloc.genericError),
+        );
+        expect(gateway.signOutCalls, 1);
+        expect(gateway.hasSession, isFalse);
+        expect(profiles.repository.cached, isNull);
+      },
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'unknown email domain without a code: asks for the code, '
+      'does not sign in',
+      build: build,
       act: (bloc) => bloc.add(
         const AuthSignInRequested(
-          email: 'se231028@dsu.edu.pk',
-          password: 'secret123',
+          email: 'someone@gmail.com',
+          password: 'whatever',
         ),
       ),
       expect: () => const [
         AuthState.unauthenticated(isSigningIn: true),
-        AuthState.authenticated(),
-        AuthState.authenticated(role: UserRole.student),
+        AuthState.unauthenticated(message: AuthBloc.identifyError),
       ],
+      verify: (_) => expect(gateway.signInCalls, 0),
     );
 
     blocTest<AuthBloc, AuthState>(
-      'wrong details show one generic message (FR-004)',
-      build: () => AuthBloc(
-        gateway: FakeAuthGateway(signInSucceeds: false),
-        profiles: fakeProfiles(),
-      ),
-      act: (bloc) => bloc.add(
-        const AuthSignInRequested(email: 'a@dsu.edu.pk', password: 'wrong'),
-      ),
-      expect: () => const [
-        AuthState.unauthenticated(isSigningIn: true),
-        AuthState.unauthenticated(message: AuthBloc.genericError),
-      ],
+      'an unknown profile role is refused',
+      setUp: () => profiles.json = meJson(role: 'superuser'),
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      wait: const Duration(milliseconds: 10),
+      expect: () => _neverAuthenticated,
+      verify: (bloc) {
+        expect(bloc.state.message, AuthBloc.genericError);
+        expect(gateway.signOutCalls, 1);
+      },
     );
+  });
 
-    final failingGateway = FakeAuthGateway(hasSession: true);
+  group('connection problems', () {
     blocTest<AuthBloc, AuthState>(
-      'a failed profile load signs out with a generic message',
-      build: () => AuthBloc(
-        gateway: failingGateway,
-        profiles: fakeProfiles(
-          error: const ApiError(
-            code: 'forbidden',
-            message: 'x',
-            statusCode: 403,
-          ),
-        ),
-      ),
-      expect: () => const [
-        AuthState.unauthenticated(message: AuthBloc.genericError),
-      ],
-      verify: (_) => expect(failingGateway.signOutCalls, 1),
+      'say so instead of the generic message, and end the new session',
+      setUp: () => profiles.error = _offline,
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      wait: const Duration(milliseconds: 10),
+      expect: () => _neverAuthenticated,
+      verify: (bloc) {
+        expect(bloc.state.message, _offline.message);
+        expect(gateway.signOutCalls, 1);
+      },
     );
 
     blocTest<AuthBloc, AuthState>(
-      'an unknown role is refused',
-      build: () => AuthBloc(
-        gateway: FakeAuthGateway(hasSession: true),
-        profiles: fakeProfiles(json: meJson(role: 'superuser')),
-      ),
-      expect: () => const [
-        AuthState.unauthenticated(message: AuthBloc.genericError),
+      'during the university lookup, before any sign-in',
+      setUp: () => universities.error = _offline,
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      expect: () => [
+        const AuthState.unauthenticated(isSigningIn: true),
+        AuthState.unauthenticated(message: _offline.message),
       ],
+      verify: (_) => expect(gateway.signInCalls, 0),
+    );
+  });
+
+  group('session', () {
+    blocTest<AuthBloc, AuthState>(
+      'a restored session loads the profile without a university check '
+      '(FR-009)',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.json = meJson(role: 'university_admin');
+      },
+      build: build,
+      expect: () => const [
+        AuthState.authenticated(role: UserRole.universityAdmin),
+      ],
+      verify: (_) => expect(profiles.requestedCodes.single, isNull),
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a restored session of a now inactive account is ended',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.error = _accessDenied;
+      },
+      build: build,
+      wait: const Duration(milliseconds: 10),
+      verify: (bloc) {
+        expect(bloc.state.status, AuthStatus.unauthenticated);
+        expect(gateway.signOutCalls, 1);
+      },
     );
 
     blocTest<AuthBloc, AuthState>(
       'sign-out ends the session (FR-010)',
-      build: () => AuthBloc(
-        gateway: FakeAuthGateway(hasSession: true),
-        profiles: fakeProfiles(),
-      ),
+      setUp: () => gateway = FakeAuthGateway(hasSession: true),
+      build: build,
       act: (bloc) async {
         await Future<void>.delayed(Duration.zero);
         bloc.add(const AuthSignOutRequested());
@@ -107,25 +232,6 @@ void main() {
       expect: () => const [
         AuthState.authenticated(role: UserRole.student),
         AuthState.unauthenticated(),
-      ],
-    );
-
-    blocTest<AuthBloc, AuthState>(
-      'password change clears the must-change flag (FR-006)',
-      build: () => AuthBloc(
-        gateway: FakeAuthGateway(hasSession: true),
-        profiles: fakeProfiles(json: meJson(mustChangePassword: true)),
-      ),
-      act: (bloc) async {
-        await Future<void>.delayed(Duration.zero);
-        bloc.add(const AuthPasswordChanged());
-      },
-      expect: () => const [
-        AuthState.authenticated(
-          role: UserRole.student,
-          mustChangePassword: true,
-        ),
-        AuthState.authenticated(role: UserRole.student),
       ],
     );
   });

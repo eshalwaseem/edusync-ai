@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/network/api_error.dart';
 import '../../profile/data/profile_repository.dart';
 import '../data/auth_gateway.dart';
+import '../data/university_repository.dart';
 import '../models/user_role.dart';
 
 part 'auth_event.dart';
@@ -16,6 +17,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   AuthBloc({
     required AuthGateway gateway,
     required this._profiles,
+    required this._universities,
   })  : _gateway = gateway,
         super(
           gateway.hasSession
@@ -30,16 +32,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     _subscription = gateway.sessionChanges
         .listen((hasSession) => add(_AuthSessionChanged(hasSession)));
-    // Session restored after an app restart (FR-009): load the profile.
     if (gateway.hasSession) add(const _AuthProfileRequested());
   }
 
   final AuthGateway _gateway;
   final ProfileRepository _profiles;
+  final UniversityRepository _universities;
   StreamSubscription<bool>? _subscription;
 
   static const genericError =
       'We could not sign you in. Check your details and try again.';
+
+  static const identifyError =
+      'We could not identify your university from this email. '
+      'Enter your university code.';
 
   Future<void> _onSignInRequested(
     AuthSignInRequested event,
@@ -47,16 +53,55 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     if (state.isSigningIn || state.status == AuthStatus.authenticated) return;
     emit(const AuthState.unauthenticated(isSigningIn: true));
-    try {
+    final email = event.email.trim();
 
-      await _gateway.signInWithPassword(
-        email: event.email.trim(),
-        password: event.password,
-      );
+
+    var universityCode = event.universityCode.trim().toUpperCase();
+    if (universityCode.isEmpty) {
+      try {
+        final university = await _universities.findByEmail(email);
+        if (university == null) {
+          emit(const AuthState.unauthenticated(message: identifyError));
+          return;
+        }
+        universityCode = university.code;
+      } on ApiError catch (error) {
+        emit(AuthState.unauthenticated(message: _messageFor(error)));
+        return;
+      }
+    }
+
+    try {
+      await _gateway.signInWithPassword(email: email, password: event.password);
     } on SignInFailure {
       emit(const AuthState.unauthenticated(message: genericError));
+      return;
+    }
+
+    try {
+      final profile = await _profiles.fetchMe(universityCode: universityCode);
+      final role = UserRole.fromApi(profile.role);
+      if (role == null) {
+        await _signOutWith(emit, genericError);
+        return;
+      }
+      emit(
+        AuthState.authenticated(
+          role: role,
+          mustChangePassword: profile.mustChangePassword,
+        ),
+      );
+    } on ApiError catch (error) {
+      await _signOutWith(emit, _messageFor(error));
+    } on FormatException {
+      await _signOutWith(emit, genericError);
     }
   }
+
+  static String _messageFor(ApiError error) =>
+      const {'timeout', 'network_error'}.contains(error.code)
+          ? error.message
+          : genericError;
 
   Future<void> _onSessionChanged(
     _AuthSessionChanged event,
@@ -69,6 +114,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       }
       return;
     }
+    if (state.isSigningIn) return;
     if (state.status != AuthStatus.authenticated) {
       emit(const AuthState.authenticated());
       add(const _AuthProfileRequested());

@@ -80,10 +80,24 @@ See [.env.example](.env.example) for the full list.
 | `CORS_ORIGINS` | *(empty)* | Comma-separated browser origins allowed to call the API. `*` is refused in production. |
 | `DATABASE_URL` | *(empty)* | PostgreSQL connection string, `postgresql://user:password@host:5432/db`. Set automatically inside docker compose; use the Supabase connection string for the hosted database. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `edusync`, `edusync_dev_password`, `edusync`, `5432` | Local database container settings (docker compose only) |
-| `SUPABASE_URL` | *(empty)* | Supabase project URL (used from the auth task onward) |
-| `SUPABASE_JWT_SECRET` | *(empty)* | Secret used to verify Supabase access tokens |
+| `SUPABASE_URL` | *(empty)* | Supabase project URL. Access tokens are verified with the project's public keys from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Without it, protected endpoints answer `503`. |
+| `SUPABASE_JWT_SECRET` | *(empty)* | Only for projects that still sign tokens with the legacy JWT secret (HS256). Secret: never commit. |
+| `SUPABASE_JWT_AUDIENCE` | `authenticated` | Expected `aud` claim of access tokens |
+| `DOCKER_DATABASE_URL` | *(empty)* | Database for the API inside docker compose; set it to the Supabase session pooler string for sign-in |
 
 Never commit `.env`; it is ignored by git.
+
+## Sign-in endpoints
+
+| Endpoint | Token | What it does |
+|---|---|---|
+| `GET /api/v1/universities/lookup?code=DSU` or `?email=a@dsu.edu.pk` | none | Names the university for the login screen (AUTH-03). Unknown and suspended universities give the same `404`. |
+| `GET /api/v1/me[?university_code=DSU]` | required | Profile, role and university (AUTH-05 to AUTH-07). Refuses an account of another university, an inactive account, a suspended university or a missing profile with the same `403 access_denied`. |
+
+Every protected endpoint uses the `CurrentUser` dependency (`app/core/security.py`), which
+checks the Supabase access token's signature, expiry, audience and issuer (AUTH-04). Only the
+user id is taken from the token; role and university always come from the database (FR-012).
+These endpoints read `public.profiles` and `public.universities` from `supabase/migrations`.
 
 ## Conventions already built in
 
@@ -107,12 +121,16 @@ backend/
 │   │   ├── config.py      # Settings (environment variables)
 │   │   ├── errors.py      # Standard error format and ApiError
 │   │   ├── logging.py     # Log format with request IDs
-│   │   └── request_id.py  # X-Request-ID middleware and access log
+│   │   ├── request_id.py  # X-Request-ID middleware and access log
+│   │   └── security.py    # Supabase access-token verification, CurrentUser
 │   ├── db/
-│   │   └── database.py    # PostgreSQL engine (SQLAlchemy async + asyncpg), get_session
+│   │   ├── database.py    # PostgreSQL engine (SQLAlchemy async + asyncpg), get_session
+│   │   └── accounts.py    # Profiles and universities for sign-in
 │   └── api/v1/
 │       ├── router.py      # Collects all /api/v1 routers
-│       └── health.py      # GET /api/v1/health
+│       ├── health.py      # GET /api/v1/health
+│       ├── universities.py # GET /api/v1/universities/lookup
+│       └── me.py          # GET /api/v1/me
 ├── tests/
 ├── Dockerfile
 ├── docker-compose.yml

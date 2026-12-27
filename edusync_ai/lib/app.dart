@@ -10,6 +10,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/cubit/theme_cubit.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/data/auth_gateway.dart';
+import 'features/auth/data/university_repository.dart';
 import 'features/profile/cubit/profile_cubit.dart';
 import 'features/profile/data/profile_repository.dart';
 
@@ -32,8 +33,13 @@ class _EduSyncAppState extends State<EduSyncApp> {
         tokenProvider: widget.authGateway.accessToken,
       );
   late final ProfileRepository _profiles = ProfileRepository.fromApi(_api);
-  late final AuthBloc _auth =
-      AuthBloc(gateway: widget.authGateway, profiles: _profiles);
+  late final UniversityRepository _universities =
+      UniversityRepository.fromApi(_api);
+  late final AuthBloc _auth = AuthBloc(
+    gateway: widget.authGateway,
+    profiles: _profiles,
+    universities: _universities,
+  );
   late final ProfileCubit _profile = ProfileCubit(_profiles);
   late final ThemeCubit _theme = ThemeCubit();
   late final AppRouter _router = AppRouter(_auth);
@@ -56,6 +62,7 @@ class _EduSyncAppState extends State<EduSyncApp> {
         RepositoryProvider<AuthGateway>.value(value: widget.authGateway),
         RepositoryProvider<ApiClient>.value(value: _api),
         RepositoryProvider<ProfileRepository>.value(value: _profiles),
+        RepositoryProvider<UniversityRepository>.value(value: _universities),
       ],
       child: MultiBlocProvider(
         providers: [

@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/fake_auth_gateway.dart';
+import '../../../helpers/fakes.dart';
 import '../../../helpers/profiles.dart';
 
 void main() {
@@ -14,7 +15,11 @@ void main() {
   Widget app() {
     gateway = FakeAuthGateway(signInSucceeds: false);
     return BlocProvider(
-      create: (_) => AuthBloc(gateway: gateway, profiles: fakeProfiles()),
+      create: (_) => AuthBloc(
+        gateway: gateway,
+        profiles: fakeProfiles(),
+        universities: FakeUniversities().repository,
+      ),
       child: MaterialApp(theme: AppTheme.light(), home: const LoginPage()),
     );
   }

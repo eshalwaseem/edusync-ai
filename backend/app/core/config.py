@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     supabase_url: str | None = None
     supabase_jwt_secret: SecretStr | None = None
     supabase_jwt_audience: str = "authenticated"
+    # Server-only key for the Supabase Auth admin API (TEN-02 provisioning creates
+    # logins with it). Never put it in the app or commit it.
+    supabase_service_role_key: SecretStr | None = None
 
     @field_validator("cors_origins", mode="before")
     @classmethod

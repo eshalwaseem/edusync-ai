@@ -8,6 +8,8 @@ supabase/
   migrations/
     20261220000000_init_universities_profiles.sql   tables, constraints, RLS
     20261227000000_ten01_tenant_schema_rules.sql    TEN-01 schema rule checker
+    20261228000000_ten02_provision_university.sql   TEN-02 country, allowed domains,
+                                                    provision_university() (see backend/README)
   seed.sql                                          two test universities (dev only)
   tests/
     verify_*.sql                                    checks: every row must say PASS

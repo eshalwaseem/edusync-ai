@@ -7,8 +7,12 @@ test universities.
 supabase/
   migrations/
     20261220000000_init_universities_profiles.sql   tables, constraints, RLS
+    20261227000000_ten01_tenant_schema_rules.sql    TEN-01 schema rule checker
   seed.sql                                          two test universities (dev only)
-  tests/verify_s1_10.sql                            checks: every row must say PASS
+  tests/
+    verify_*.sql                                    checks: every row must say PASS
+    isolation_ten_01.sql                            TEN-01 isolation test (test DB only)
+    local_auth_stub.sql                             Supabase stand-ins for plain PostgreSQL (CI only)
 ```
 
 ## What the migration creates
@@ -65,8 +69,9 @@ Project `edusync-ai`, region closest to Pakistan (Mumbai). In
    drop table if exists public.universities;
    ```
 2. The whole of `migrations/20261220000000_init_universities_profiles.sql`.
-3. `seed.sql`.
-4. `tests/verify_s1_10.sql` – every row must say **PASS**.
+3. Each later file in `migrations/`, oldest first.
+4. `seed.sql`.
+5. Every `tests/verify_*.sql` – every row must say **PASS**.
 
 **Option B – Supabase CLI (keeps the migration history in Supabase).**
 
@@ -86,12 +91,74 @@ Then run `seed.sql` and `tests/verify_s1_10.sql` in the SQL Editor.
 - Never edit a migration that has been run. Add a new file:
   `supabase migration new <name>` or
   `migrations/<YYYYMMDDHHMMSS>_<what_it_does>.sql`.
-- Every tenant table gets `university_id uuid not null`, RLS enabled, and
-  explicit `grant`s (new tables are not exposed automatically in this
-  project).
-- Reference users with a composite foreign key
-  `(user_id, university_id) references profiles (id, university_id)`.
 - Never run `seed.sql` on production.
+- Every new table must follow the tenant rules below (TEN-01). CI checks them.
+
+## 4. Tenant schema rules (TEN-01)
+
+Every table that holds a university's data (FR-014, NFR-015):
+
+| # | Rule | Why |
+|---|---|---|
+| 1 | Has a `university_id` column | Every record belongs to exactly one university |
+| 2 | `university_id uuid not null` | No record without a university |
+| 3 | `references public.universities (id)` | It must be a real university |
+| 4 | Row-level security enabled | Users only see rows of their own university |
+| 5 | Links to other tenant tables use **both** columns: `(x_id, university_id) references x (id, university_id)` | A row can never point at another university's row |
+| 6 | Unique rules include `university_id`, e.g. `unique (university_id, registration_no)` | Two universities may use the same course code or registration number |
+
+Template for a new table:
+
+```sql
+create table public.courses (
+  id             uuid primary key default gen_random_uuid(),
+  university_id  uuid not null references public.universities (id) on delete restrict,
+  course_code    text not null,
+  title          text not null,
+  created_by     uuid not null,
+
+  -- Rule 6: unique per university, not across the platform.
+  constraint courses_code_key unique (university_id, course_code),
+  -- Lets other tables link here with a composite key (rule 5).
+  constraint courses_id_university_key unique (id, university_id),
+  -- Rule 5: the creator must be a user of the same university.
+  foreign key (created_by, university_id) references public.profiles (id, university_id)
+);
+
+alter table public.courses enable row level security;           -- rule 4
+revoke all on public.courses from anon, authenticated;
+grant select on public.courses to authenticated;
+grant all on public.courses to service_role;
+
+create policy courses_select_own_university on public.courses
+  for select to authenticated
+  using (university_id = (select public.auth_university_id()));
+```
+
+**Exceptions:** `universities` is the only platform table. `profiles.email` is
+unique on the whole platform on purpose (one email = one account, FR-036). A
+new exception goes in the lists at the top of
+`public.tenant_schema_violations()` (in a new migration) with the reason in
+the pull request.
+
+### How the rules are checked
+
+`public.tenant_schema_violations()` lists every table that breaks a rule (empty
+= all good). On every pull request the CI **Database** job:
+
+1. starts a fresh PostgreSQL, adds Supabase's stand-ins
+   (`tests/local_auth_stub.sql`), applies all migrations and the seed;
+2. runs every `tests/verify_*.sql` – any `FAIL` fails the build
+   (`verify_ten_01.sql` runs the rule check);
+3. runs `tests/isolation_ten_01.sql`: signs in as a DSU and an ETU student and,
+   for **every** table with `university_id`, checks neither sees a single row
+   of the other university;
+4. runs `backend/tests/test_tenant_isolation_db.py`: the same through the API,
+   and fails if a new endpoint has no isolation test yet.
+
+To check the dev project by hand, run `tests/verify_ten_01.sql` in the SQL
+Editor. Run `isolation_ten_01.sql` only on a test database: it adds test users
+(and rolls them back).
 
 ## Tested
 

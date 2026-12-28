@@ -41,6 +41,60 @@ jobs:
             coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  # TEN-01: applies every Supabase migration to a fresh PostgreSQL and runs the
+  # schema checks and tenant isolation tests (NFR-015, AC-TEN-1).
+  database:
+    name: Database (migrations, schema & isolation tests)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+      TEST_SUPABASE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply migrations and seed
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/local_auth_stub.sql
+          for f in supabase/migrations/*.sql; do
+            echo "Applying $f"
+            psql -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+          psql -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+
+      - name: Schema checks
+        run: |
+          out=$(for f in supabase/tests/verify_*.sql; do psql -v ON_ERROR_STOP=1 -At -F ' | ' -f "$f"; done)
+          echo "$out"
+          if echo "$out" | grep -q FAIL; then exit 1; fi
+
+      - name: Tenant isolation test (database)
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_ten_01.sql
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tenant isolation tests (API)
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt pytest httpx
+          pytest tests/test_tenant_isolation_db.py -v
+
   flutter:
     name: Flutter (Analyze & Test)
     runs-on: ubuntu-latest

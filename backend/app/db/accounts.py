@@ -103,11 +103,12 @@ class SqlAccountRepository:
     async def find_active_university_by_domains(
         self, domains: list[str]
     ) -> UniversityRecord | None:
-        # The longest (most specific) registered domain wins.
+        # Any allowed domain (TEN-02); the longest (most specific) one wins.
         statement = text(
-            "select id, code, name, status from public.universities "
-            "where domain = any(:domains) and status = 'active' "
-            "order by length(domain) desc limit 1"
+            "select u.id, u.code, u.name, u.status from public.universities u "
+            "join public.university_domains d on d.university_id = u.id "
+            "where d.domain = any(:domains) and u.status = 'active' "
+            "order by length(d.domain) desc limit 1"
         ).bindparams(bindparam("domains", type_=ARRAY(Text)))
         row = (await self._session.execute(statement, {"domains": domains})).mappings().first()
         return _university(row)

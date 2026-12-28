@@ -83,6 +83,7 @@ See [.env.example](.env.example) for the full list.
 | `SUPABASE_URL` | *(empty)* | Supabase project URL. Access tokens are verified with the project's public keys from `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Without it, protected endpoints answer `503`. |
 | `SUPABASE_JWT_SECRET` | *(empty)* | Only for projects that still sign tokens with the legacy JWT secret (HS256). Secret: never commit. |
 | `SUPABASE_JWT_AUDIENCE` | `authenticated` | Expected `aud` claim of access tokens |
+| `SUPABASE_SERVICE_ROLE_KEY` | *(empty)* | Server-only key for the Supabase Auth admin API, used by the provisioning script (TEN-02). Secret: never commit, never put in the app. |
 | `DOCKER_DATABASE_URL` | *(empty)* | Database for the API inside docker compose; set it to the Supabase session pooler string for sign-in |
 
 Never commit `.env`; it is ignored by git.
@@ -98,6 +99,35 @@ Every protected endpoint uses the `CurrentUser` dependency (`app/core/security.p
 checks the Supabase access token's signature, expiry, audience and issuer (AUTH-04). Only the
 user id is taken from the token; role and university always come from the database (FR-012).
 These endpoints read `public.profiles` and `public.universities` from `supabase/migrations`.
+
+## Add a university (platform owner, TEN-02)
+
+Creates a university and its first University Administrator (FR-015). No new deployment,
+database or code change is needed (NFR-007).
+
+Needs `DATABASE_URL` (Supabase connection string), `SUPABASE_URL` and
+`SUPABASE_SERVICE_ROLE_KEY` in `backend/.env`.
+
+```bash
+cd backend
+python -m app.cli.provision_university \
+  --name "DHA Suffa University" --code DSU --country PK \
+  --domain dsu.edu.pk --domain cs.dsu.edu.pk \
+  --admin-email admin@dsu.edu.pk --admin-name "Ayesha Khan"
+```
+
+(With Docker: `docker compose run --rm api python -m app.cli.provision_university ...`)
+
+- `--domain` can be repeated; the first one is the primary domain. The administrator's email
+  must use one of them.
+- A duplicate name (upper/lower case ignored), code, domain or admin email is refused.
+- It prints the administrator's **temporary password once**. They must change it at first
+  sign-in (FR-006).
+
+How it works: it creates the administrator's login in Supabase Auth, then calls
+`public.provision_university()`, which creates the university, its domains and the admin
+profile in **one transaction**. If that fails, the login is deleted again, so nothing is left
+half-created (risk R-03).
 
 ## Conventions already built in
 

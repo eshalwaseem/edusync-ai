@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
+from app.cli import university_status
 from app.core.config import Settings
 from app.db.database import Database
 from app.main import create_app
@@ -203,3 +204,70 @@ def test_new_administrator_can_sign_in():
         assert body["university"]["code"] == "TSTU"
 
     asyncio.run(_provision_and_cleanup(make_request(), check))
+
+
+# --- TEN-03: suspend and reactivate (AC-TEN-3) ----------------------------------
+
+
+def _visible_to(user_id: uuid.UUID) -> tuple[int, int]:
+    """Universities and profiles the user can read directly from Supabase (RLS)."""
+
+    async def run():
+        db = Database(Settings(_env_file=None, database_url=DB_URL).async_database_url)
+        try:
+            async with db.sessionmaker() as session:
+                await session.execute(
+                    text("select set_config('request.jwt.claim.sub', :id, true)"),
+                    {"id": str(user_id)},
+                )
+                await session.execute(text("set local role authenticated"))
+                result = await session.execute(
+                    text(
+                        "select (select count(*) from public.universities), "
+                        "(select count(*) from public.profiles)"
+                    )
+                )
+                return tuple(result.one())
+        finally:
+            await db.dispose()
+
+    return asyncio.run(run())
+
+
+def test_suspended_university_is_refused_until_reactivated(capsys):
+    settings = Settings(_env_file=None, database_url=DB_URL, supabase_jwt_secret=JWT_SECRET)
+
+    def check(result):
+        claims = {"sub": str(result.admin_user_id), "aud": "authenticated", "exp": 2_000_000_000}
+        token = jwt.encode(claims, JWT_SECRET, algorithm="HS256")
+
+        with TestClient(create_app(settings)) as client:
+
+            def statuses():
+                me = client.get("/api/v1/me", headers={"Authorization": f"Bearer {token}"})
+                lookup = client.get("/api/v1/universities/lookup", params={"code": "TSTU"})
+                return me.status_code, lookup.status_code
+
+            assert statuses() == (200, 200)
+            assert _visible_to(result.admin_user_id) == (1, 1)
+
+            # The same token stops working at the next request.
+            assert university_status.main(["suspend", "--code", "TSTU"], settings) == 0
+            assert statuses() == (403, 404)
+            assert _visible_to(result.admin_user_id) == (0, 0)
+
+            assert university_status.main(["suspend", "--code", "TSTU"], settings) == 0
+            assert "already suspended" in capsys.readouterr().out
+
+            assert university_status.main(["reactivate", "--code", "TSTU"], settings) == 0
+            assert statuses() == (200, 200)
+            assert _visible_to(result.admin_user_id) == (1, 1)
+
+    asyncio.run(_provision_and_cleanup(make_request(), check))
+
+
+def test_status_of_an_unknown_university_cannot_be_changed(capsys):
+    settings = Settings(_env_file=None, database_url=DB_URL)
+
+    assert university_status.main(["suspend", "--code", "NOPE"], settings) == 1
+    assert "No university has this code" in capsys.readouterr().err

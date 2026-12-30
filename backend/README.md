@@ -129,6 +129,20 @@ How it works: it creates the administrator's login in Supabase Auth, then calls
 profile in **one transaction**. If that fails, the login is deleted again, so nothing is left
 half-created (risk R-03).
 
+## Suspend or reactivate a university (platform owner, TEN-03)
+
+Needs `DATABASE_URL` in `backend/.env`.
+
+```bash
+python -m app.cli.university_status suspend --code DSU
+python -m app.cli.university_status reactivate --code DSU
+```
+
+From their next request, users of a suspended university are refused by the API
+(`403 access_denied`), the login lookup (`404`) and Supabase row-level security (no rows), even
+with a token that is still valid. No data is deleted, and reactivating restores access. The
+database stores a suspended university as `status = 'inactive'`.
+
 ## Conventions already built in
 
 - **Request IDs:** every response carries an `X-Request-ID` header. A client may send its own ID;

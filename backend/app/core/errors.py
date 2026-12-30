@@ -101,7 +101,10 @@ async def _handle_validation_error(request: Request, exc: RequestValidationError
 
 
 async def _handle_unexpected(request: Request, exc: Exception) -> JSONResponse:
-    logger.exception("Unhandled error", exc_info=exc)
+    # This runs outside RequestIdMiddleware, so the ID is passed explicitly.
+    logger.error(
+        "Unhandled error", exc_info=exc, extra={"request_id": get_request_id(request)}
+    )
     return error_response(
         request,
         500,

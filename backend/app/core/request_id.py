@@ -60,5 +60,12 @@ class RequestIdMiddleware:
                 scope["path"],
                 status_code,
                 elapsed_ms,
+                # The query string is left out on purpose: it can hold an email address.
+                extra={
+                    "method": scope["method"],
+                    "path": scope["path"],
+                    "status": status_code,
+                    "duration_ms": round(elapsed_ms, 1),
+                },
             )
             request_id_var.reset(token)

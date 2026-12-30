@@ -29,6 +29,8 @@ class Database:
         self.engine: AsyncEngine = create_async_engine(
             url,
             pool_pre_ping=True,
+            # Keep query values (emails, names) out of error messages and logs.
+            hide_parameters=True,
             pool_size=5,
             max_overflow=10,
             connect_args={"timeout": connect_timeout},

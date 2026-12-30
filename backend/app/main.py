@@ -10,6 +10,7 @@ from app.core.body_limit import BodySizeLimitMiddleware
 from app.core.config import API_V1_PREFIX, Settings, get_settings
 from app.core.errors import ErrorResponse, register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import RateLimitMiddleware, default_rules
 from app.core.request_id import REQUEST_ID_HEADER, RequestIdMiddleware
 from app.core.security import TokenVerifier
 from app.db.database import Database
@@ -19,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
-    configure_logging(settings.log_level)
+    configure_logging(settings.log_level, settings.log_format)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -54,6 +55,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     if app.state.token_verifier is None:
         logger.warning("SUPABASE_URL is not set; protected endpoints answer 503")
 
+    # Middleware added later runs earlier. CORS stays outside the rate limit, so browsers
+    # can read a 429 and preflight requests are not counted.
+    app.add_middleware(RateLimitMiddleware, rules=default_rules(settings))
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -61,7 +65,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_credentials=True,
             allow_methods=["*"],
             allow_headers=["*"],
-            expose_headers=[REQUEST_ID_HEADER],
+            expose_headers=[REQUEST_ID_HEADER, "Retry-After"],
         )
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
     app.add_middleware(RequestIdMiddleware)

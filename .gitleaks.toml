@@ -1,0 +1,34 @@
+# Secret scan (NFR-011, SEC-12). Used by the "Secret scan" job in CI.
+title = "eduSync AI"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret key"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "supabase-database-url"
+description = "Supabase connection string with a password"
+regex = '''postgres(?:ql)?(?:\+asyncpg)?://[^\s:/@]+:([^\s@]+)@[\w.-]+\.supabase\.(?:co|com)'''
+secretGroup = 1
+keywords = ["supabase"]
+  [[rules.allowlists]]
+  description = "Placeholders in documentation"
+  regexTarget = "secret"
+  regexes = ['''^(?:\[.*\]|<.*>)$''']
+
+[[rules]]
+id = "env-file"
+description = "Environment file with real values; commit only the .example file"
+path = '''(?:^|/)(?:\.env(?:\.[\w-]+)?|env/\w+\.json)$'''
+  [[rules.allowlists]]
+  paths = ['''(?:^|/)\.env\.example$''']
+
+[[allowlists]]
+description = "Made-up JWT secret used by the backend tests"
+regexTarget = "secret"
+regexes = ['''^test-jwt-secret-that-is-long-enough-for-hs256$''']

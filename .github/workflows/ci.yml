@@ -6,7 +6,32 @@ on:
   push:
     branches: [main, master]
 
+# No job needs to write to the repository.
+permissions:
+  contents: read
+
 jobs:
+  # DEVOPS-02: no keys, tokens or .env files anywhere in the git history (NFR-011).
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Scan the git history
+        run: '"$RUNNER_TEMP/gitleaks" git . --redact --verbose --no-banner'
+
   backend:
     name: Backend (Lint & Pytest)
     runs-on: ubuntu-latest
@@ -41,8 +66,8 @@ jobs:
             coverage report --format=markdown >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  # TEN-01: applies every Supabase migration to a fresh PostgreSQL and runs the
-  # schema checks and tenant isolation tests (NFR-015, AC-TEN-1).
+  # DEVOPS-01, TEN-01: checks the migration files, applies every Supabase migration to an empty PostgreSQL
+  # and runs the schema checks and tenant isolation tests (NFR-023, NFR-015, AC-TEN-1).
   database:
     name: Database (migrations, schema & isolation tests)
     runs-on: ubuntu-latest
@@ -66,15 +91,22 @@ jobs:
       TEST_SUPABASE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # needed to compare migrations with the base branch
 
-      - name: Apply migrations and seed
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check migration files (names, order, no edits)
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/local_auth_stub.sql
-          for f in supabase/migrations/*.sql; do
-            echo "Applying $f"
-            psql -v ON_ERROR_STOP=1 -q -f "$f"
-          done
-          psql -v ON_ERROR_STOP=1 -q -f supabase/seed.sql
+          python -m unittest discover -s scripts
+          python scripts/check_migrations.py --base "$BASE"
+
+      - name: Apply all migrations and the seed to the empty database
+        run: bash scripts/apply_migrations.sh
 
       - name: Schema checks
         run: |
@@ -84,10 +116,6 @@ jobs:
 
       - name: Tenant isolation test (database)
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_ten_01.sql
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
 
       - name: Tenant isolation and provisioning tests (API)
         working-directory: backend

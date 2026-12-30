@@ -28,8 +28,9 @@ services:
       - path: .env
         required: false
     environment:
-      # Inside Docker the database is reached by its service name, "db".
-      DATABASE_URL: postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD:-edusync_dev_password}@db:5432/${POSTGRES_DB:-edusync}
+      # Inside Docker the database is reached by its service name, "db", unless
+      # DOCKER_DATABASE_URL points at another one (e.g. Supabase).
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://${POSTGRES_USER:-edusync}:${POSTGRES_PASSWORD:-edusync_dev_password}@db:5432/${POSTGRES_DB:-edusync}}
     depends_on:
       db:
         condition: service_healthy

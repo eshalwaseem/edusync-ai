@@ -71,6 +71,7 @@ def check_access(account: AccountRecord | None, university_code: str | None) -> 
     responses={
         401: {"description": "Missing or invalid token"},
         403: {"description": "access_denied"},
+        429: {"description": "Too many requests (rate_limited)"},
     },
 )
 async def get_me(

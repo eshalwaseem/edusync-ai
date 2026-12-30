@@ -19,12 +19,17 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     app_env: Literal["development", "staging", "production"] = "development"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    log_format: Literal["json", "text"] = "json"
 
     cors_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     database_url: SecretStr | None = None
     database_connect_timeout_seconds: float = 3.0
 
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024)
+
+    # Requests per minute for one caller (SEC-06, DEVOPS-04).
+    rate_limit_login_per_minute: int = Field(default=60, ge=1)
+    rate_limit_ai_per_minute: int = Field(default=20, ge=1)
 
     # Supabase Auth (AUTH-04). Access tokens are verified with the project's
     # public signing keys (JWKS at SUPABASE_URL), or with SUPABASE_JWT_SECRET

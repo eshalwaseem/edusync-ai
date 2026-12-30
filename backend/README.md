@@ -77,6 +77,11 @@ See [.env.example](.env.example) for the full list.
 |---|---|---|
 | `APP_ENV` | `development` | `development`, `staging` or `production`. Production hides `/api/v1/docs`. |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `LOG_FORMAT` | `json` | `json` (one object per line) or `text` (easier to read locally) |
+| `RATE_LIMIT_LOGIN_PER_MINUTE` | `60` | Requests per minute for one caller of the university lookup, and of `/me` |
+| `RATE_LIMIT_AI_PER_MINUTE` | `20` | Requests per minute for one caller of `/api/v1/ai/...` |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Docker only. Proxies allowed to report the client's address. See [Rate limits](#rate-limits). |
+| `MAX_REQUEST_BODY_BYTES` | `1048576` | Largest request body accepted |
 | `CORS_ORIGINS` | *(empty)* | Comma-separated browser origins allowed to call the API. `*` is refused in production. |
 | `DATABASE_URL` | *(empty)* | PostgreSQL connection string, `postgresql://user:password@host:5432/db`. Set automatically inside docker compose; use the Supabase connection string for the hosted database. |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_PORT` | `edusync`, `edusync_dev_password`, `edusync`, `5432` | Local database container settings (docker compose only) |
@@ -86,7 +91,8 @@ See [.env.example](.env.example) for the full list.
 | `SUPABASE_SERVICE_ROLE_KEY` | *(empty)* | Server-only key for the Supabase Auth admin API, used by the provisioning script (TEN-02). Secret: never commit, never put in the app. |
 | `DOCKER_DATABASE_URL` | *(empty)* | Database for the API inside docker compose; set it to the Supabase session pooler string for sign-in |
 
-Never commit `.env`; it is ignored by git.
+Never commit `.env`; it is ignored by git and CI scans for secrets. How to store and rotate keys:
+[docs/secrets.md](../docs/secrets.md).
 
 ## Sign-in endpoints
 
@@ -154,6 +160,30 @@ database stores a suspended university as `status = 'inactive'`.
   Validation errors (422) list each field: `details.fields: [{"field": ..., "problem": ...}]`.
   Unexpected errors return `500 internal_error` with no stack trace (SEC-05).
   To return an error from an endpoint, raise `ApiError(status_code, code, message, details)`.
+- **Logs:** one JSON object per line on stdout, with `timestamp`, `level`, `logger`, `request_id`
+  and `message`. Add fields with `logger.info("...", extra={"course_id": ...})`.
+  Passwords, tokens and keys are replaced by `[REDACTED]` (NFR-010). That is a safety net: never
+  pass a secret or a request body to a logger.
+
+## Rate limits
+
+Above the limit the API answers `429 rate_limited` with a `Retry-After` header (SEC-06).
+
+| Endpoint | Counted per |
+|---|---|
+| `/api/v1/universities/lookup` | client address |
+| `/api/v1/me` | access token (client address without one) |
+| `/api/v1/ai/...` | access token (client address without one) |
+
+- Put new AI endpoints under `/api/v1/ai`; they are then limited automatically. For another group,
+  add a rule in `app/core/rate_limit.py`.
+- Password attempts go from the app straight to Supabase Auth, so this API cannot count them. Set
+  their limit in the Supabase dashboard, under Authentication > Rate Limits.
+- **Behind a hosting proxy, set `FORWARDED_ALLOW_IPS`** to the proxy's address or network.
+  Otherwise all clients look like one address and share one limit. Never use `*`: clients could
+  then fake their address.
+- Counts are kept in memory per process. Move them to a shared store such as Redis before running
+  more than one worker.
 
 ## Project layout
 
@@ -164,7 +194,9 @@ backend/
 │   ├── core/
 │   │   ├── config.py      # Settings (environment variables)
 │   │   ├── errors.py      # Standard error format and ApiError
-│   │   ├── logging.py     # Log format with request IDs
+│   │   ├── logging.py     # Structured logs with request IDs
+│   │   ├── rate_limit.py  # Rate limits for login and AI endpoints
+│   │   ├── redaction.py   # Removes secrets from logs
 │   │   ├── request_id.py  # X-Request-ID middleware and access log
 │   │   └── security.py    # Supabase access-token verification, CurrentUser
 │   ├── db/

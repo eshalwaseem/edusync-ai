@@ -95,9 +95,12 @@ Then run `seed.sql` and `tests/verify_s1_10.sql` in the SQL Editor.
 
 ## 3. Rules for new migrations
 
-- Never edit a migration that has been run. Add a new file:
+- Never edit, rename or delete a migration that is on `main`. Add a new file:
   `supabase migration new <name>` or
-  `migrations/<YYYYMMDDHHMMSS>_<what_it_does>.sql`.
+  `migrations/<YYYYMMDDHHMMSS>_<what_it_does>.sql`, with a later version than
+  every file on `main`.
+- CI checks both rules. Before you push:
+  `python scripts/check_migrations.py --base origin/main`.
 - Never run `seed.sql` on production.
 - Every new table must follow the tenant rules below (TEN-01). CI checks them.
 
@@ -153,8 +156,9 @@ the pull request.
 `public.tenant_schema_violations()` lists every table that breaks a rule (empty
 = all good). On every pull request the CI **Database** job:
 
-1. starts a fresh PostgreSQL, adds Supabase's stand-ins
-   (`tests/local_auth_stub.sql`), applies all migrations and the seed;
+1. checks the migration files (`scripts/check_migrations.py`), starts an empty
+   PostgreSQL, adds Supabase's stand-ins (`tests/local_auth_stub.sql`), applies
+   all migrations and the seed (`scripts/apply_migrations.sh`);
 2. runs every `tests/verify_*.sql` – any `FAIL` fails the build
    (`verify_ten_01.sql` runs the rule check);
 3. runs `tests/isolation_ten_01.sql`: signs in as a DSU and an ETU student and,

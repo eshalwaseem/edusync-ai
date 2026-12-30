@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -83,3 +85,13 @@ def test_cors_allows_configured_origin_only():
 
     assert allowed.headers["access-control-allow-origin"] == "http://localhost:3000"
     assert "access-control-allow-origin" not in blocked.headers
+
+
+def test_env_example_lists_every_setting_and_no_real_secret():
+    lines = (Path(__file__).parents[1] / ".env.example").read_text(encoding="utf-8").splitlines()
+    example = dict(line.split("=", 1) for line in lines if line and not line.startswith("#"))
+
+    expected = {name.upper() for name in Settings.model_fields} - {"APP_NAME", "APP_VERSION"}
+    assert expected <= set(example)
+    for name in ("SUPABASE_JWT_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "DOCKER_DATABASE_URL"):
+        assert example[name] == ""

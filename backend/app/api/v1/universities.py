@@ -24,7 +24,10 @@ def _not_found() -> ApiError:
     "/universities/lookup",
     response_model=UniversityLookup,
     summary="Identify the university at login",
-    responses={404: {"description": "Unknown or suspended university"}},
+    responses={
+        404: {"description": "Unknown or suspended university"},
+        429: {"description": "Too many requests (rate_limited)"},
+    },
 )
 async def lookup_university(
     accounts: Accounts,
@@ -42,7 +45,6 @@ async def lookup_university(
         ),
     ] = None,
 ) -> UniversityLookup:
-    # TODO(DEVOPS-04): rate-limit this public endpoint.
     code = code.strip().upper() if code and code.strip() else None
     if (code is None) == (email is None):
         raise ApiError(

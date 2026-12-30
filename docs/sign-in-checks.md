@@ -74,7 +74,7 @@ university checks still run.
 | 3 | AC-AUTH-1 | `test.student@dsu.edu.pk`, wrong password | "We could not sign you in. Check your details and try again." | |
 | 4 | AC-AUTH-2 | Code `ETU`, `test.student@dsu.edu.pk`, right password | Same generic message, stays on login | |
 | 5 | AC-AUTH-2 | `test.inactive@dsu.edu.pk`, right password | Same generic message | |
-| 6 | AC-AUTH-2 | SQL: `update public.universities set status = 'inactive' where code = 'ETU';` then sign in as `test.teacher@etu.edusync.test`. Afterwards set it back to `'active'`. | Same generic message | |
+| 6 | AC-AUTH-2 | In `backend/`: `python -m app.cli.university_status suspend --code ETU`, then sign in as `test.teacher@etu.edusync.test`. Afterwards run it again with `reactivate`. | Same generic message | |
 | 7 | FR-002 | Code empty, `someone@unknown.test` | "We could not identify your university from this email. Enter your university code." | |
 | 8 | FR-009 | Sign in (check 1), close and reopen the app | Student home screen without signing in again | |
 

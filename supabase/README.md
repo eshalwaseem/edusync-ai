@@ -10,6 +10,8 @@ supabase/
     20261227000000_ten01_tenant_schema_rules.sql    TEN-01 schema rule checker
     20261228000000_ten02_provision_university.sql   TEN-02 country, allowed domains,
                                                     provision_university() (see backend/README)
+    20261230000000_ten03_university_status.sql      TEN-03 set_university_status(); RLS refuses
+                                                    users of a suspended university
   seed.sql                                          two test universities (dev only)
   tests/
     verify_*.sql                                    checks: every row must say PASS
@@ -21,7 +23,7 @@ supabase/
 
 | Table | Purpose | Key rules |
 |---|---|---|
-| `universities` | One row per tenant | `code` (e.g. `DSU`, uppercase, unique), `domain` (e.g. `dsu.edu.pk`, lowercase, unique), `status` active/inactive |
+| `universities` | One row per tenant | `code` (e.g. `DSU`, uppercase, unique), `domain` (e.g. `dsu.edu.pk`, lowercase, unique), `status` active/inactive (inactive = suspended) |
 | `profiles` | One row per user, same `id` as `auth.users` | `university_id` required; `role` is `student`, `teacher` or `university_admin`; `status`; `must_change_password` (default true, FR-006); email unique and lowercase; `unique (id, university_id)` for composite foreign keys in later tables |
 
 Delete rules: deleting an auth user deletes its profile (cascade). A
@@ -34,6 +36,9 @@ Access (tenant isolation, NFR-009):
 | `anon` (not signed in) | no access | no access |
 | `authenticated` (app) | read **own** university | read **own** profile; a `university_admin` reads profiles of **their** university |
 | `service_role` (FastAPI backend only) | full | full |
+
+An inactive account, or any user of a suspended university, reads nothing
+(TEN-03).
 
 Clients can never insert, update or delete these tables, so a user cannot
 change their own role. All writes go through the backend.

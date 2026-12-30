@@ -12,6 +12,8 @@ supabase/
                                                     provision_university() (see backend/README)
     20261230000000_ten03_university_status.sql      TEN-03 set_university_status(); RLS refuses
                                                     users of a suspended university
+    20261231000000_auth_sign_in_lockout.sql         AUTH-08 auth_guard.sign_in_failures: failed
+                                                    sign-ins per email (backend only)
   seed.sql                                          two test universities (dev only)
   tests/
     verify_*.sql                                    checks: every row must say PASS

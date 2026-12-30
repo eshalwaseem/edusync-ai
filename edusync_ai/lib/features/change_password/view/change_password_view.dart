@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/form_status.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../auth/widgets/widgets.dart';
@@ -19,7 +18,6 @@ class ChangePasswordView extends StatelessWidget {
       listenWhen: (prev, next) => prev.status != next.status,
       listener: (context, state) {
         if (state.status == FormStatus.success) {
-          // Router then sends the user to their role's home screen.
           context.read<AuthBloc>().add(const AuthPasswordChanged());
           return;
         }
@@ -46,24 +44,33 @@ class ChangePasswordView extends StatelessWidget {
             subtitle: 'Your account was created with a temporary password. '
                 'Choose your own password to continue.',
             children: [
-              TextFormField(
-                key: const Key('change_newPassword'),
-                onChanged: cubit.newPasswordChanged,
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: appInputDecoration(
-                  label: 'New password',
-                  helper: 'At least 8 characters.',
-                ).copyWith(errorText: state.newPasswordError),
+              PasswordField(
+                key: const Key('change_currentPassword'),
+                label: 'Temporary password',
+                helper: 'The password your administrator gave you.',
+                onChanged: cubit.currentPasswordChanged,
+                errorText: state.currentPasswordError,
+                autofillHints: const [AutofillHints.password],
+                textInputAction: TextInputAction.next,
               ),
               const SizedBox(height: AppSpacing.lg),
-              TextFormField(
+              PasswordField(
+                key: const Key('change_newPassword'),
+                label: 'New password',
+                helper: 'At least 8 characters, different from the temporary one.',
+                onChanged: cubit.newPasswordChanged,
+                errorText: state.newPasswordError,
+                autofillHints: const [AutofillHints.newPassword],
+                textInputAction: TextInputAction.next,
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              PasswordField(
                 key: const Key('change_confirmPassword'),
+                label: 'Confirm password',
                 onChanged: cubit.confirmPasswordChanged,
-                obscureText: true,
-                decoration: appInputDecoration(label: 'Confirm password')
-                    .copyWith(errorText: state.confirmError),
-                onFieldSubmitted: (_) => cubit.submit(),
+                errorText: state.confirmError,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => cubit.submit(),
               ),
               const SizedBox(height: AppSpacing.xl),
               FilledButton(

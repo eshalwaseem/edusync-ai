@@ -73,8 +73,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
     try {
       await _gateway.signInWithPassword(email: email, password: event.password);
-    } on SignInFailure {
-      emit(const AuthState.unauthenticated(message: genericError));
+    } on SignInFailure catch (failure) {
+      // Locked account, too many attempts or offline: say so (AUTH-08).
+      // Anything else gets the generic message.
+      emit(AuthState.unauthenticated(message: failure.message ?? genericError));
       return;
     }
 
@@ -153,6 +155,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   void _onPasswordChanged(AuthPasswordChanged event, Emitter<AuthState> emit) {
     if (state.role != null) {
+      // The cached profile still says must_change_password; load it fresh later.
+      _profiles.clear();
       emit(AuthState.authenticated(role: state.role));
     }
   }

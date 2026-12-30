@@ -11,16 +11,25 @@ import 'core/theme/cubit/theme_cubit.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/data/auth_gateway.dart';
 import 'features/auth/data/university_repository.dart';
+import 'features/change_password/data/password_repository.dart';
 import 'features/profile/cubit/profile_cubit.dart';
 import 'features/profile/data/profile_repository.dart';
 
 
 class EduSyncApp extends StatefulWidget {
-  const EduSyncApp({super.key, required this.authGateway, this.apiClient});
+  const EduSyncApp({
+    super.key,
+    required this.authGateway,
+    this.apiClient,
+    this.deviceId,
+  });
 
   final AuthGateway authGateway;
 
   final ApiClient? apiClient;
+
+  /// Sent with every request so the backend can rate-limit per device (AUTH-08).
+  final String? deviceId;
 
   @override
   State<EduSyncApp> createState() => _EduSyncAppState();
@@ -31,10 +40,12 @@ class _EduSyncAppState extends State<EduSyncApp> {
       ApiClient(
         baseUrl: AppEnv.apiV1,
         tokenProvider: widget.authGateway.accessToken,
+        deviceId: widget.deviceId,
       );
   late final ProfileRepository _profiles = ProfileRepository.fromApi(_api);
   late final UniversityRepository _universities =
       UniversityRepository.fromApi(_api);
+  late final PasswordRepository _passwords = PasswordRepository.fromApi(_api);
   late final AuthBloc _auth = AuthBloc(
     gateway: widget.authGateway,
     profiles: _profiles,
@@ -63,6 +74,7 @@ class _EduSyncAppState extends State<EduSyncApp> {
         RepositoryProvider<ApiClient>.value(value: _api),
         RepositoryProvider<ProfileRepository>.value(value: _profiles),
         RepositoryProvider<UniversityRepository>.value(value: _universities),
+        RepositoryProvider<PasswordRepository>.value(value: _passwords),
       ],
       child: MultiBlocProvider(
         providers: [

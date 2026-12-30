@@ -235,4 +235,50 @@ void main() {
       ],
     );
   });
+
+  group('AUTH-08: lockout and first-login password change', () {
+    const locked = 'Too many failed attempts. Try again in 15 minutes.';
+
+    blocTest<AuthBloc, AuthState>(
+      'a locked account shows the lock message, not the generic one',
+      setUp: () => gateway
+        ..signInSucceeds = false
+        ..failureMessage = locked,
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      expect: () => const [
+        AuthState.unauthenticated(isSigningIn: true),
+        AuthState.unauthenticated(message: locked),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a wrong password still shows the generic message',
+      setUp: () => gateway.signInSucceeds = false,
+      build: build,
+      act: (bloc) => bloc.add(_signIn),
+      expect: () => const [
+        AuthState.unauthenticated(isSigningIn: true),
+        AuthState.unauthenticated(message: AuthBloc.genericError),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'after the password change the user reaches their home screen',
+      build: build,
+      seed: () => const AuthState.authenticated(
+        role: UserRole.teacher,
+        mustChangePassword: true,
+      ),
+      act: (bloc) async {
+        await profiles.repository.fetchMe();
+        bloc.add(const AuthPasswordChanged());
+      },
+      expect: () => const [AuthState.authenticated(role: UserRole.teacher)],
+      verify: (_) {
+        // The cached profile still said must_change_password; it is dropped.
+        expect(profiles.repository.cached, isNull);
+      },
+    );
+  });
 }

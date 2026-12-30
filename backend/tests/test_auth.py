@@ -1,3 +1,4 @@
+import dataclasses
 import time
 import uuid
 
@@ -10,6 +11,7 @@ from app.core.config import Settings
 from app.core.security import TokenVerifier
 from app.db.accounts import AccountRecord, UniversityRecord, get_account_repository
 from app.main import create_app
+from app.rbac.roles import NO_ASSIGNMENTS
 
 SUPABASE_URL = "https://test-project.supabase.co"
 ISSUER = f"{SUPABASE_URL}/auth/v1"
@@ -44,11 +46,21 @@ ETU_STUDENT = _account(university=ETU)
 
 
 class FakeAccounts:
-    def __init__(self, accounts):
+    def __init__(self, accounts, assignments=None):
         self._accounts = {a.id: a for a in accounts}
+        self._assignments = assignments or {}
+
+    async def get_assignments(self, user_id, university_id):
+        return self._assignments.get(user_id, NO_ASSIGNMENTS)
 
     async def get_account(self, user_id):
         return self._accounts.get(user_id)
+
+    async def complete_password_change(self, user_id, set_password):
+        # Same contract as the SQL repository: the flag clears only if set_password works.
+        await set_password()
+        account = self._accounts[user_id]
+        self._accounts[user_id] = dataclasses.replace(account, must_change_password=False)
 
     async def find_active_university_by_code(self, code):
         for u in (DSU, ETU, SUSPENDED):
@@ -106,7 +118,12 @@ def test_me_returns_role_and_university(client, account, role):
     assert body["id"] == str(account.id)
     assert body["role"] == role
     assert body["university"] == {"id": str(DSU.id), "code": "DSU", "name": DSU.name}
-    assert body["responsibilities"] == {"department_head_of": []}
+    assert body["responsibilities"] == {
+        "department_head_of": [],
+        "events_supervisor": False,
+        "societies": [],
+        "event_staff_for": [],
+    }
 
 
 def test_role_and_university_sent_by_the_client_are_ignored(client):

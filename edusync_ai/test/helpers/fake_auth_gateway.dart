@@ -2,12 +2,13 @@ import 'dart:async';
 
 import 'package:edusync_ai/features/auth/data/auth_gateway.dart';
 
-/// In-memory replacement for Supabase Auth in tests.
 class FakeAuthGateway implements AuthGateway {
   FakeAuthGateway({this._hasSession = false, this.signInSucceeds = true});
 
   bool _hasSession;
   bool signInSucceeds;
+
+  String? failureMessage;
   final _changes = StreamController<bool>.broadcast();
   int signInCalls = 0;
   int signOutCalls = 0;
@@ -27,7 +28,7 @@ class FakeAuthGateway implements AuthGateway {
     required String password,
   }) async {
     signInCalls++;
-    if (!signInSucceeds) throw const SignInFailure();
+    if (!signInSucceeds) throw SignInFailure(failureMessage);
     _hasSession = true;
     _changes.add(true);
   }

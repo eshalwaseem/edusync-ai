@@ -1,14 +1,3 @@
-"""TEN-01 isolation tests against a real database (FR-014, NFR-015, AC-TEN-1).
-
-Skipped unless TEST_SUPABASE_DATABASE_URL points at a test database with the
-supabase/ migrations and seed applied (CI does this in the "Database" job).
-
-- The schema follows the tenant rules (public.tenant_schema_violations()).
-- Through the API, a user of one university never gets another's data.
-- Every API endpoint is listed in ENDPOINT_ISOLATION below, so a new endpoint
-  fails this test until someone adds an isolation test for it.
-"""
-
 import asyncio
 import os
 import time
@@ -36,6 +25,10 @@ ENDPOINT_ISOLATION = {
     ("GET", "/api/v1/universities/lookup"): "public, returns only code and name (FR-002)",
     ("GET", "/api/v1/me"): "test_me_returns_only_own_university, "
     "test_me_refuses_other_university_code",
+    ("POST", "/api/v1/auth/sign-in"): "public, returns only the caller's own Supabase session "
+    "and no university data (tests/test_sign_in.py)",
+    ("POST", "/api/v1/me/password"): "changes only the caller's own login, taken from the token "
+    "(test_password_change_touches_only_the_callers_account)",
 }
 
 pytestmark = pytest.mark.skipif(not DB_URL, reason="set TEST_SUPABASE_DATABASE_URL to run")

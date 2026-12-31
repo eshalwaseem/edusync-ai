@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Annotated, Protocol
 
@@ -7,6 +8,7 @@ from sqlalchemy import ARRAY, Text, bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_session
+from app.rbac.roles import NO_ASSIGNMENTS, Assignments
 
 ACTIVE = "active"
 
@@ -39,6 +41,14 @@ class AccountRepository(Protocol):
     async def find_active_university_by_domains(
         self, domains: list[str]
     ) -> UniversityRecord | None: ...
+
+    async def get_assignments(
+        self, user_id: uuid.UUID, university_id: uuid.UUID
+    ) -> Assignments: ...
+
+    async def complete_password_change(
+        self, user_id: uuid.UUID, set_password: Callable[[], Awaitable[None]]
+    ) -> None: ...
 
 
 class SqlAccountRepository:
@@ -112,6 +122,34 @@ class SqlAccountRepository:
         ).bindparams(bindparam("domains", type_=ARRAY(Text)))
         row = (await self._session.execute(statement, {"domains": domains})).mappings().first()
         return _university(row)
+
+    async def get_assignments(self, user_id: uuid.UUID, university_id: uuid.UUID) -> Assignments:
+        """Stored assignments of the account (FR-044). Each one is read from its own table,
+        always filtered by university_id, once that table exists:
+
+        - department_head_of: departments.head_id (UNI-02, UNI-18, Sprint 3)
+        - events_supervisor: universities.events_supervisor_id (UNI-20, FYP-II)
+        - societies: society_members.role president or organizer (FYP-II)
+        - event_staff_for: event_staff (EVT-01, FYP-II)
+
+        None of these tables exist yet, so no account has a responsibility.
+        """
+        return NO_ASSIGNMENTS
+
+    async def complete_password_change(
+        self, user_id: uuid.UUID, set_password: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Clears must_change_password only if set_password succeeds (AUTH-08)."""
+        try:
+            await self._session.execute(
+                text("update public.profiles set must_change_password = false where id = :id"),
+                {"id": user_id},
+            )
+            await set_password()
+        except BaseException:
+            await self._session.rollback()
+            raise
+        await self._session.commit()
 
 
 def _university(row) -> UniversityRecord | None:

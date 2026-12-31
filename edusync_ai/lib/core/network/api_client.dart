@@ -6,6 +6,7 @@ class ApiClient {
   ApiClient({
     required String baseUrl,
     required Future<String?> Function() tokenProvider,
+    String? deviceId,
     Dio? dio,
   }) : _dio = dio ??
             Dio(
@@ -24,6 +25,8 @@ class ApiClient {
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           }
+          // AUTH-08: the backend limits sign-in attempts per device.
+          if (deviceId != null) options.headers['X-Device-Id'] = deviceId;
           handler.next(options);
         },
       ),

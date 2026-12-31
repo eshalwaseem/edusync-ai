@@ -1,19 +1,14 @@
-import logging
 import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from app.core.errors import ApiError
-from app.core.security import CurrentUser
-from app.db.accounts import ACTIVE, AccountRecord, Accounts
-
-logger = logging.getLogger(__name__)
+from app.core.access import SignedInAccount, refuse
+from app.db.accounts import Accounts
+from app.rbac.roles import Role, SocietyRole, derive_responsibilities
 
 router = APIRouter(tags=["Profile"])
-
-Role = Literal["student", "teacher", "university_admin"]
 
 
 class UniversityRef(BaseModel):
@@ -22,9 +17,30 @@ class UniversityRef(BaseModel):
     name: str
 
 
+class DepartmentRef(BaseModel):
+    id: uuid.UUID
+    code: str
+    name: str
+
+
+class SocietyRef(BaseModel):
+    id: uuid.UUID
+    name: str
+    role: SocietyRole
+
+
+class EventRef(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
 class Responsibilities(BaseModel):
-    # FR-044. Department headship arrives with the departments module.
-    department_head_of: list[dict] = []
+    # FR-044: derived from stored assignments, never stored as roles. Empty lists and
+    # false mean the account holds no such responsibility.
+    department_head_of: list[DepartmentRef] = []
+    events_supervisor: bool = False
+    societies: list[SocietyRef] = []
+    event_staff_for: list[EventRef] = []
 
 
 class MeResponse(BaseModel):
@@ -39,31 +55,6 @@ class MeResponse(BaseModel):
     responsibilities: Responsibilities
 
 
-def access_denied() -> ApiError:
-    return ApiError(
-        403,
-        "access_denied",
-        "We could not sign you in. Check your details or contact your university administrator.",
-    )
-
-
-def check_access(account: AccountRecord | None, university_code: str | None) -> AccountRecord:
-    """All sign-in checks. Raises the same 403 for every failure."""
-    if account is None:
-        reason = "no_profile"
-    elif account.status != ACTIVE:
-        reason = "account_inactive"
-    elif account.university.status != ACTIVE:
-        reason = "university_suspended"
-    elif university_code is not None and university_code != account.university.code:
-        reason = "wrong_university"
-    else:
-        return account
-    # The reason is for operators only (logs carry the request ID), never for the client.
-    logger.info("Sign-in check refused: %s", reason)
-    raise access_denied()
-
-
 @router.get(
     "/me",
     response_model=MeResponse,
@@ -75,7 +66,7 @@ def check_access(account: AccountRecord | None, university_code: str | None) -> 
     },
 )
 async def get_me(
-    user: CurrentUser,
+    account: SignedInAccount,
     accounts: Accounts,
     university_code: Annotated[
         str | None,
@@ -87,7 +78,11 @@ async def get_me(
     ] = None,
 ) -> MeResponse:
     code = university_code.strip().upper() if university_code and university_code.strip() else None
-    account = check_access(await accounts.get_account(user.user_id), code)
+    # FR-004: the account must belong to the university identified on the login screen.
+    if code is not None and code != account.university.code:
+        raise refuse("wrong_university")
+    stored = await accounts.get_assignments(account.id, account.university.id)
+    held = derive_responsibilities(account.role, stored)
     return MeResponse(
         id=account.id,
         email=account.email,
@@ -101,5 +96,12 @@ async def get_me(
             code=account.university.code,
             name=account.university.name,
         ),
-        responsibilities=Responsibilities(),
+        responsibilities=Responsibilities(
+            department_head_of=[
+                DepartmentRef(id=d.id, code=d.code, name=d.name) for d in held.department_head_of
+            ],
+            events_supervisor=held.events_supervisor,
+            societies=[SocietyRef(id=s.id, name=s.name, role=s.role) for s in held.societies],
+            event_staff_for=[EventRef(id=e.id, title=e.title) for e in held.event_staff_for],
+        ),
     )

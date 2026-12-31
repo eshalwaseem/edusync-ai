@@ -31,14 +31,22 @@ class Settings(BaseSettings):
     rate_limit_login_per_minute: int = Field(default=60, ge=1)
     rate_limit_ai_per_minute: int = Field(default=20, ge=1)
 
+    # Sign-in protection (AUTH-08, FR-007, SEC-13). Team decision, 30 Dec 2026:
+    # 3 failed sign-ins within 15 minutes lock the account for 15 minutes, and one
+    # device may try to sign in 10 times per 15 minutes.
+    sign_in_max_failures: int = Field(default=3, ge=1)
+    sign_in_lock_minutes: int = Field(default=15, ge=1)
+    rate_limit_sign_in_per_device: int = Field(default=10, ge=1)
+    rate_limit_sign_in_window_minutes: int = Field(default=15, ge=1)
+
     # Supabase Auth (AUTH-04). Access tokens are verified with the project's
     # public signing keys (JWKS at SUPABASE_URL), or with SUPABASE_JWT_SECRET
     # for projects that still use the legacy shared secret.
     supabase_url: str | None = None
     supabase_jwt_secret: SecretStr | None = None
     supabase_jwt_audience: str = "authenticated"
-    # Server-only key for the Supabase Auth admin API (TEN-02 provisioning creates
-    # logins with it). Never put it in the app or commit it.
+    # Server-only key for Supabase Auth: sign-in and password changes (AUTH-08) and
+    # TEN-02 provisioning. Never put it in the app or commit it.
     supabase_service_role_key: SecretStr | None = None
 
     @field_validator("cors_origins", mode="before")

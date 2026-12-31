@@ -49,6 +49,8 @@ InputDecoration appInputDecoration({
     hintText: hint,
     helperText: helper,
     helperMaxLines: 2,
+    // Long messages wrap instead of being cut off with "…".
+    errorMaxLines: 3,
     suffixIcon: suffixIcon,
     border: OutlineInputBorder(
       borderRadius: BorderRadius.circular(AppRadius.md),

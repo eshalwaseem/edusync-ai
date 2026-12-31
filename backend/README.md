@@ -99,12 +99,42 @@ Never commit `.env`; it is ignored by git and CI scans for secrets. How to store
 | Endpoint | Token | What it does |
 |---|---|---|
 | `GET /api/v1/universities/lookup?code=DSU` or `?email=a@dsu.edu.pk` | none | Names the university for the login screen (AUTH-03). Unknown and suspended universities give the same `404`. |
-| `GET /api/v1/me[?university_code=DSU]` | required | Profile, role and university (AUTH-05 to AUTH-07). Refuses an account of another university, an inactive account, a suspended university or a missing profile with the same `403 access_denied`. |
+| `POST /api/v1/auth/sign-in` | none | Email and password; returns the Supabase session (AUTH-08). 3 failed attempts within 15 minutes lock the account for 15 minutes (`429 account_locked`, also banned in Supabase meanwhile); 10 attempts per device (`X-Device-Id`) per 15 minutes and a per-address limit (`429 rate_limited`). Needs `SUPABASE_SERVICE_ROLE_KEY`. |
+| `GET /api/v1/me[?university_code=DSU]` | required | Profile, role and university (AUTH-05 to AUTH-07). Refuses an account of another university, an inactive account, a suspended university or a missing profile with the same `403 access_denied`. Works while the temporary password is still in use. |
+| `POST /api/v1/me/password` | required | `current_password`, `new_password` (AUTH-08, FR-006). The new one must differ (`422 same_password`); a wrong current password (`422 wrong_current_password`) counts towards the lockout. Clears `must_change_password`. |
 
-Every protected endpoint uses the `CurrentUser` dependency (`app/core/security.py`), which
-checks the Supabase access token's signature, expiry, audience and issuer (AUTH-04). Only the
-user id is taken from the token; role and university always come from the database (FR-012).
+Every protected endpoint takes `account: CurrentAccount` (`app/core/access.py`). On every
+request it:
+
+1. checks the Supabase access token's signature, expiry, audience and issuer (AUTH-04,
+   `app/core/security.py`);
+2. loads the account from the database and refuses an inactive account, a suspended
+   university or a missing profile with the same `403 access_denied` (AUTH-07, FR-005,
+   FR-011). A suspension or deactivation therefore applies from the user's next request.
+3. refuses an account that still has its temporary password with
+   `403 password_change_required` (AUTH-08, FR-006). Only `GET /me` and `POST /me/password`
+   use `SignedInAccount`, which skips this step; `tests/test_access.py` keeps it that way.
+
+Only the user id is taken from the token; role and university always come from the database
+(FR-012). `tests/test_access.py` fails if a new `/api/v1` route forgets `CurrentAccount`;
+public routes are listed in `PUBLIC_ROUTES` there.
 These endpoints read `public.profiles` and `public.universities` from `supabase/migrations`.
+
+## Roles and responsibilities (RBAC-01)
+
+Every account has exactly one role: `student`, `teacher` or `university_admin`
+(`app/rbac/roles.py`). The database enforces it: `profiles.role` is not null, limited to
+these three values, and each login has one profile row. `tests/test_roles.py` keeps the
+list in step with the migration and the app's `UserRole`.
+
+Department head, Events Supervisor, society president or organizer and event staff are
+not roles. `GET /api/v1/me` returns them under `responsibilities`, derived from stored
+assignments by `derive_responsibilities` and only for a role that may hold them
+(teachers: department head, Events Supervisor; students: society roles; both: event
+staff; administrators: none). The assignments are read in
+`SqlAccountRepository.get_assignments`; each table is added there by its own task
+(UNI-18 department heads, UNI-20 Events Supervisor, societies, EVT-01 event staff).
+Until then every list is empty and `events_supervisor` is `false`.
 
 ## Add a university (platform owner, TEN-02)
 

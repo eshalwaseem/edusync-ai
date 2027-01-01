@@ -9,8 +9,6 @@ import '../cubit/dashboard_cubit.dart';
 import '../models/dashboard_data.dart';
 import 'home_widgets.dart';
 
-/// The home screen of a role: header card, the dashboard, and the bottom bar
-/// (docs/edusync_ui_screens.pdf).
 class RoleHomeView extends StatelessWidget {
   const RoleHomeView({
     super.key,

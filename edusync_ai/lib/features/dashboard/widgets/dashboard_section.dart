@@ -4,8 +4,6 @@ import '../../../core/theme/app_spacing.dart';
 import '../models/dashboard_data.dart';
 import 'home_widgets.dart';
 
-/// A titled list of cards. With no items it shows [emptyMessage] instead
-/// (NFR-026), so each list has its own empty state.
 class DashboardSection extends StatelessWidget {
   const DashboardSection({
     super.key,

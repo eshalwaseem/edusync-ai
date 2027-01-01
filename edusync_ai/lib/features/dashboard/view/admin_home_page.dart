@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../auth/models/user_role.dart';
 import '../cubit/dashboard_cubit.dart';
+import '../data/dashboard_repository.dart';
+import '../models/dashboard_data.dart';
 import '../widgets/widgets.dart';
 
 class AdminHomePage extends StatelessWidget {
@@ -13,17 +15,24 @@ class AdminHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) {
-        final cubit = DashboardCubit(role: UserRole.universityAdmin);
+      create: (context) {
+        final cubit = DashboardCubit(
+          role: UserRole.universityAdmin,
+          loader: context.read<DashboardRepository>().load,
+        );
         unawaited(cubit.load());
         return cubit;
       },
-      child: const RoleHomeView(
+      child: RoleHomeView(
         role: UserRole.universityAdmin,
         portal: 'Admin',
         icon: Icons.account_balance_outlined,
         emptyTitle: 'Nothing to show yet',
-        emptyMessage: 'Totals of students, teachers and courses, and an overview of faculties and departments, will appear here.',
+        emptyMessage: 'Totals of students, teachers and courses, and an '
+            'overview of faculties and departments, will appear here.',
+        readyBuilder: (context, data) => data is AdminDashboardData
+            ? AdminDashboardView(data: data)
+            : ListView(),
       ),
     );
   }

@@ -85,9 +85,12 @@ def test_endpoints_cannot_commit_early():
 
 
 def _owner_sessions(dependant) -> bool:
-    """True if the route reaches get_session outside account loading and TenantDb."""
+    """True if the route reaches get_session outside account loading, the permission
+    check (RBAC-02, reads the caller's own assignments) and TenantDb."""
     for sub in dependant.dependencies:
         if sub.call in (get_signed_in_account, get_tenant_session):
+            continue
+        if hasattr(sub.call, "capability"):
             continue
         if sub.call is get_session or _owner_sessions(sub):
             return True
@@ -110,3 +113,27 @@ def test_routes_read_data_through_the_tenant_session():
         f"Read data with TenantDb (app.core.tenant) in {unexplained}, or explain in "
         "OWNER_ACCESS why the route must bypass row-level security."
     )
+
+
+def test_a_normal_endpoint_passes_the_guard():
+    """Permission check plus TenantDb is the pattern for every new endpoint."""
+    from fastapi import APIRouter, Depends
+
+    from app.core.tenant import TenantDb
+    from app.rbac.permissions import Capability, Permission, require
+
+    router = APIRouter()
+
+    @router.get("/api/v1/test-courses")
+    async def courses(
+        db: TenantDb,
+        permission: Permission = Depends(require(Capability.VIEW_COURSES)),  # noqa: B008
+    ):
+        return {}
+
+    app = create_app(
+        Settings(_env_file=None, supabase_url=SUPABASE_URL, supabase_jwt_secret=SECRET)
+    )
+    app.include_router(router)
+    route = next(r for r in app.routes if getattr(r, "path", "") == "/api/v1/test-courses")
+    assert not _owner_sessions(route.dependant)

@@ -1,11 +1,11 @@
 import uuid
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 
-from app.core.access import SignedInAccount, refuse
-from app.db.accounts import Accounts
+from app.core.access import refuse
+from app.rbac.permissions import Capability, Permission, require
 from app.rbac.roles import Role, SocietyRole, derive_responsibilities
 
 router = APIRouter(tags=["Profile"])
@@ -35,8 +35,6 @@ class EventRef(BaseModel):
 
 
 class Responsibilities(BaseModel):
-    # FR-044: derived from stored assignments, never stored as roles. Empty lists and
-    # false mean the account holds no such responsibility.
     department_head_of: list[DepartmentRef] = []
     events_supervisor: bool = False
     societies: list[SocietyRef] = []
@@ -66,8 +64,7 @@ class MeResponse(BaseModel):
     },
 )
 async def get_me(
-    account: SignedInAccount,
-    accounts: Accounts,
+    permission: Annotated[Permission, Depends(require(Capability.OWN_ACCOUNT))],
     university_code: Annotated[
         str | None,
         Query(
@@ -77,12 +74,11 @@ async def get_me(
         ),
     ] = None,
 ) -> MeResponse:
+    account = permission.account
     code = university_code.strip().upper() if university_code and university_code.strip() else None
-    # FR-004: the account must belong to the university identified on the login screen.
     if code is not None and code != account.university.code:
         raise refuse("wrong_university")
-    stored = await accounts.get_assignments(account.id, account.university.id)
-    held = derive_responsibilities(account.role, stored)
+    held = derive_responsibilities(account.role, permission.assignments)
     return MeResponse(
         id=account.id,
         email=account.email,

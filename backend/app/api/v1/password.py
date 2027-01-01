@@ -1,18 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.auth.guard import check_password
 from app.auth.lockout import Lockouts, Policy
 from app.auth.supabase_auth import PasswordRejected, SupabaseAuthClient
-from app.core.access import SignedInAccount
 from app.core.errors import ApiError
 from app.db.accounts import Accounts
+from app.rbac.permissions import Capability, Permission, require
 
 router = APIRouter(tags=["Profile"])
 
-# Passwords are used exactly as typed: no trimming.
 CurrentPassword = Annotated[str, StringConstraints(min_length=1, max_length=72)]
 NewPassword = Annotated[str, StringConstraints(min_length=8, max_length=72)]
 
@@ -48,7 +47,7 @@ def _same_password(temporary: bool) -> ApiError:
 )
 async def change_password(
     body: ChangePasswordRequest,
-    account: SignedInAccount,
+    permission: Annotated[Permission, Depends(require(Capability.OWN_ACCOUNT))],
     accounts: Accounts,
     store: Lockouts,
     auth: SupabaseAuthClient,
@@ -58,6 +57,7 @@ async def change_password(
     endpoint refuses such an account with 403 password_change_required. The new
     password must differ from the temporary (current) one. A wrong current password
     counts towards the sign-in lockout."""
+    account = permission.account
     temporary = account.must_change_password
     if body.new_password == body.current_password:
         raise _same_password(temporary)

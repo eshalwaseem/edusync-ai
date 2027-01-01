@@ -127,6 +127,13 @@ jobs:
             tests/test_lockout_db.py tests/test_ownership_db.py tests/test_sign_in_policy_db.py tests/test_profile_update_db.py tests/test_dashboard_db.py \
             tests/test_university_sign_in_db.py
 
+      - name: Role access and row-level security tests (RBAC-T1 to T3)
+        working-directory: backend
+        # The endpoint access report is shown on the summary page of the run.
+        run: |
+          ACCESS_REPORT="$GITHUB_STEP_SUMMARY" \
+            pytest -v tests/test_access_matrix_db.py
+
   flutter:
     name: Flutter (Analyze & Test)
     runs-on: ubuntu-latest

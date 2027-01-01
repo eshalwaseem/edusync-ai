@@ -12,6 +12,7 @@ import 'features/auth/bloc/auth_bloc.dart';
 import 'features/auth/data/auth_gateway.dart';
 import 'features/auth/data/university_repository.dart';
 import 'features/change_password/data/password_repository.dart';
+import 'features/dashboard/data/dashboard_repository.dart';
 import 'features/profile/cubit/profile_cubit.dart';
 import 'features/profile/data/profile_repository.dart';
 
@@ -49,6 +50,7 @@ class _EduSyncAppState extends State<EduSyncApp> {
   late final UniversityRepository _universities =
       UniversityRepository.fromApi(_api);
   late final PasswordRepository _passwords = PasswordRepository.fromApi(_api);
+  late final DashboardRepository _dashboards = DashboardRepository.fromApi(_api);
   late final AuthBloc _auth = AuthBloc(
     gateway: widget.authGateway,
     profiles: _profiles,
@@ -76,6 +78,7 @@ class _EduSyncAppState extends State<EduSyncApp> {
         RepositoryProvider<AuthGateway>.value(value: widget.authGateway),
         RepositoryProvider<ApiClient>.value(value: _api),
         RepositoryProvider<ProfileRepository>.value(value: _profiles),
+        RepositoryProvider<DashboardRepository>.value(value: _dashboards),
         RepositoryProvider<UniversityRepository>.value(value: _universities),
         RepositoryProvider<PasswordRepository>.value(value: _passwords),
       ],

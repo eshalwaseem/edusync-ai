@@ -31,6 +31,8 @@ ENDPOINT_ISOLATION = {
     ("PATCH", "/api/v1/me"): "test_profile_update_db.py: "
     "test_the_api_saves_the_callers_name_and_phone_only, "
     "test_the_database_refuses_another_users_row",
+    ("GET", "/api/v1/dashboard"): "test_dashboard_db.py: "
+    "test_admin_totals_are_of_the_own_university_only",
     ("GET", "/api/v1/university/sign-in-policy"): "test_sign_in_policy_db.py: "
     "test_saving_changes_only_the_callers_university, "
     "test_row_level_security_hides_other_universities",

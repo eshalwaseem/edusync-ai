@@ -1,5 +1,9 @@
 import 'package:equatable/equatable.dart';
 
+import 'responsibilities.dart';
+
+export 'responsibilities.dart';
+
 class UniversityRef extends Equatable {
   const UniversityRef({required this.id, required this.code, required this.name});
 
@@ -27,6 +31,7 @@ class UserProfile extends Equatable {
     required this.mustChangePassword,
     this.phone,
     this.university,
+    this.responsibilities = Responsibilities.none,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
@@ -46,6 +51,7 @@ class UserProfile extends Equatable {
       university: university is Map<String, dynamic>
           ? UniversityRef.fromJson(university)
           : null,
+      responsibilities: Responsibilities.fromJson(json['responsibilities']),
     );
   }
 
@@ -58,6 +64,7 @@ class UserProfile extends Equatable {
   final bool mustChangePassword;
   final String? phone;
   final UniversityRef? university;
+  final Responsibilities responsibilities;
 
   String get firstName {
     final name = fullName.trim();
@@ -66,5 +73,15 @@ class UserProfile extends Equatable {
 
   @override
   List<Object?> get props =>
-      [id, email, fullName, role, status, mustChangePassword, phone, university];
+      [
+        id,
+        email,
+        fullName,
+        role,
+        status,
+        mustChangePassword,
+        phone,
+        university,
+        responsibilities,
+      ];
 }

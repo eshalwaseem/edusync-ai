@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/widgets.dart';
 import '../../../core/router/routes.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../cubit/dashboard_cubit.dart';
+import '../models/dashboard_data.dart';
+import 'role_drawer.dart';
 import 'theme_menu_button.dart';
 
 class RoleHomeView extends StatelessWidget {
@@ -17,12 +18,17 @@ class RoleHomeView extends StatelessWidget {
     required this.emptyTitle,
     required this.emptyMessage,
     required this.icon,
+    this.readyBuilder,
   });
 
   final String title;
   final String emptyTitle;
   final String emptyMessage;
   final IconData icon;
+
+  /// Draws the loaded dashboard (DASH-02 to DASH-04). Must return a scrollable,
+  /// so pull-to-refresh works.
+  final Widget Function(BuildContext context, DashboardData data)? readyBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +37,7 @@ class RoleHomeView extends StatelessWidget {
     );
 
     return Scaffold(
+      drawer: const RoleDrawer(),
       appBar: AppBar(
         title: Text(firstName.isEmpty ? title : 'Hi, $firstName'),
         actions: [
@@ -76,24 +83,17 @@ class RoleHomeView extends StatelessWidget {
               ),
             DashboardStatus.ready => RefreshIndicator(
                 onRefresh: cubit.refresh,
-                child: ListView.separated(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: state.items.length,
-                  separatorBuilder: (_, _) =>
-                      const SizedBox(height: AppSpacing.md),
-                  itemBuilder: (context, index) {
-                    final item = state.items[index];
-                    return Card(
-                      child: ListTile(
-                        title: Text(item.label),
-                        trailing: Text(
-                          item.value,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
+                child: state.data != null && readyBuilder != null
+                    ? readyBuilder!(context, state.data!)
+                    : ListView(
+                        children: [
+                          EmptyStateView(
+                            title: emptyTitle,
+                            message: emptyMessage,
+                            icon: icon,
+                          ),
+                        ],
                       ),
-                    );
-                  },
-                ),
               ),
           };
         },

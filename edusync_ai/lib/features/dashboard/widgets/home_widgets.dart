@@ -11,8 +11,6 @@ import '../../profile/cubit/profile_cubit.dart';
 import '../../profile/models/user_profile.dart';
 import 'theme_menu_button.dart';
 
-// Building blocks of the home screens, after docs/edusync_ui_screens.pdf
-// (pages 2, 5 and 11).
 
 Color homeBackground(BuildContext context) {
   final theme = Theme.of(context);

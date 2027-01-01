@@ -136,6 +136,35 @@ staff; administrators: none). The assignments are read in
 (UNI-18 department heads, UNI-20 Events Supervisor, societies, EVT-01 event staff).
 Until then every list is empty and `events_supervisor` is `false`.
 
+## Permissions (RBAC-02)
+
+`app/rbac/permissions.py` holds the permission matrix of SRS Section 2.3 (Table 4). Every
+`/api/v1` endpoint that is not public declares exactly one capability:
+
+```python
+@router.get("/courses/{course_id}/materials")
+async def list_materials(
+    course_id: uuid.UUID,
+    db: TenantDb,
+    permission: Annotated[Permission, Depends(require(Capability.VIEW_MATERIALS))],
+):
+    course = ...  # load it through db
+    permission.ensure_owner(is_assigned_or_enrolled(course, permission.account))
+```
+
+- A user's columns are their role plus the responsibilities they hold (RBAC-01): a teacher
+  who heads a department also gets the department head column. The strongest cell wins.
+- "No" answers `403 forbidden` ("You do not have permission to do this.") before the
+  endpoint runs. "Own" lets the call through; the endpoint then calls
+  `permission.ensure_owner(...)`, which answers `403 forbidden` for another teacher's course
+  or a course the student is not enrolled in (RBAC-03).
+- `tests/test_permissions.py` checks that the matrix is exactly Table 4, that every endpoint
+  declares one capability, and calls every endpoint as every kind of user (administrator,
+  teacher, student, department head, Events Supervisor, society president, event staff):
+  the answers must match the matrix (AC-RBAC-2).
+- The platform owner uses the platform scripts, and external guests have no account, so
+  they are not columns here.
+
 ## Reading and writing university data (TEN-04)
 
 Every endpoint that reads or writes university data takes `db: TenantDb`

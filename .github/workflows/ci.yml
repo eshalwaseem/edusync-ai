@@ -115,7 +115,8 @@ jobs:
           if echo "$out" | grep -q FAIL; then exit 1; fi
 
       - name: Tenant isolation test (database)
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_ten_01.sql
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_ten_01.sql
 
       - name: Database tests (API)
         working-directory: backend
@@ -123,7 +124,8 @@ jobs:
           pip install -r requirements.txt pytest httpx
           pytest -v tests/test_tenant_isolation_db.py tests/test_provisioning_db.py \
             tests/test_tenant_db.py tests/test_roles_db.py tests/test_accounts_db.py \
-            tests/test_lockout_db.py tests/test_ownership_db.py tests/test_sign_in_policy_db.py tests/test_profile_update_db.py tests/test_dashboard_db.py
+            tests/test_lockout_db.py tests/test_ownership_db.py tests/test_sign_in_policy_db.py tests/test_profile_update_db.py tests/test_dashboard_db.py \
+           
 
   flutter:
     name: Flutter (Analyze & Test)

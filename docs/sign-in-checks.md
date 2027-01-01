@@ -143,10 +143,10 @@ On an Android emulator use `adb shell am start -a android.intent.action.VIEW -d 
 
 | # | Requirement | Steps | Expected | Result |
 |---|---|---|---|---|
-| 17 | FR-008 | Login → "Forgot password?" → the team member's test email → Send | "Check your email": "If an account exists for this email, we have sent a link…" | |
-| 18 | FR-008 | Same with `nobody@dsu.edu.pk` | Exactly the same message (no email is sent) | |
-| 19 | AC-AUTH-4 | Open the link from check 17 on the Simulator and save a new password | "Choose a new password", nothing else opens. After saving: login screen with "Your password was changed. Sign in with your new password."; signing in with the new one works | |
-| 20 | AC-AUTH-4 | Open the **same link again** | "This password reset link has expired or was already used. Tap "Forgot password?" to get a new one." | |
+| 17 | FR-008 | Login → "Forgot password?" → the team member's test email → Send | "Check your email": "If an account exists for this email, we have sent a link…" |<img width="180" alt="FR-008 SS 1" src="https://github.com/user-attachments/assets/24d97e05-a3fc-455f-b947-35bc9dc0e6f0" /> <img width="180" alt="FR-008 SS 2" src="https://github.com/user-attachments/assets/95e9e42c-618a-4591-ad18-2fc0775c6d6e" />|
+| 18 | FR-008 | Same with `nobody@dsu.edu.pk` | Exactly the same message (no email is sent) |<img width="180" alt="FR-008 SS 3" src="https://github.com/user-attachments/assets/d7b32769-a974-4b38-be5c-4d0d1fa4dd3e" /> <img width="180" alt="FR-008 SS 4" src="https://github.com/user-attachments/assets/9a48c3f2-48f6-4522-8fc5-f97c74188979" />|
+| 19 | AC-AUTH-4 | Open the link from check 17 on the Simulator and save a new password | "Choose a new password", nothing else opens. After saving: login screen with "Your password was changed. Sign in with your new password."; signing in with the new one works |<img width="180" alt="AC-AUTH-4 SS 1" src="https://github.com/user-attachments/assets/a30736f3-b3dd-4389-96bc-d6bbf73bf9da" /> <img width="180" alt="AC-AUTH-4 SS 2" src="https://github.com/user-attachments/assets/adf7dd09-b382-4c8a-b176-b0947be2e46e" /> <img width="180" alt="AC-AUTH-4 SS 3" src="https://github.com/user-attachments/assets/acc2890a-b312-466d-91e9-61670e0f4a3a" /> <img width="180" alt="AC-AUTH-4 SS 4" src="https://github.com/user-attachments/assets/94f3ecc8-75eb-4dbc-8933-b2a1e5b1edef" />|
+| 20 | AC-AUTH-4 | Open the **same link again** | "This password reset link has expired or was already used. Tap "Forgot password?" to get a new one." |<img width="437" height="729" alt="AC-AUTH-4 SS 5" src="https://github.com/user-attachments/assets/75acb93b-8b55-4977-9366-f4d77873618c" />|
 
 ### Staying signed in and signing out (AUTH-12 to AUTH-14)
 

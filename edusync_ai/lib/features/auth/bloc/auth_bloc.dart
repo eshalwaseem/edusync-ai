@@ -29,6 +29,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthPasswordChanged>(_onPasswordChanged);
     on<AuthNewPasswordSaved>(_onNewPasswordSaved);
     on<AuthProfileRetried>(_onProfileRetried);
+    on<AuthProfileRefreshRequested>(_onProfileRefreshRequested);
     on<_AuthSessionChanged>(_onSessionChanged);
     on<_AuthProfileRequested>(_onProfileRequested);
     on<_AuthResetLinkReceived>(_onResetLinkReceived);
@@ -47,6 +48,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   StreamSubscription<ResetLink>? _resetLinks;
 
   bool _signingOut = false;
+
+  /// One profile reload at a time, however many requests were refused.
+  bool _refreshingProfile = false;
 
   static const genericError =
       'We could not sign you in. Check your details and try again.';
@@ -129,7 +133,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       _profiles.clear();
       if (_signingOut) return;
       if (state.status == AuthStatus.authenticated) {
-        // The token could not be refreshed (AC-AUTH-5).
         emit(const AuthState.unauthenticated(notice: sessionEnded));
       } else if (state.status != AuthStatus.unauthenticated ||
           state.isSigningIn) {
@@ -182,6 +185,32 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   static bool _cannotCheckNow(ApiError error) =>
       const {'timeout', 'network_error'}.contains(error.code) ||
       (error.statusCode ?? 0) >= 500;
+
+  Future<void> _onProfileRefreshRequested(
+    AuthProfileRefreshRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (!state.profileLoaded || _refreshingProfile) return;
+    _refreshingProfile = true;
+    try {
+      final profile = await _profiles.fetchMe(refresh: true);
+      final role = UserRole.fromApi(profile.role);
+      if (!state.profileLoaded || role == null) return;
+      if (role != state.role ||
+          profile.mustChangePassword != state.mustChangePassword) {
+        emit(
+          AuthState.authenticated(
+            role: role,
+            mustChangePassword: profile.mustChangePassword,
+          ),
+        );
+      }
+    } on Object {
+      return;
+    } finally {
+      _refreshingProfile = false;
+    }
+  }
 
   Future<void> _onProfileRetried(
     AuthProfileRetried event,

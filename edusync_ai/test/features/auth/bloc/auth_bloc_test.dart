@@ -239,6 +239,55 @@ void main() {
     );
   });
 
+  group('RBAC-06: role changes from the next request', () {
+    blocTest<AuthBloc, AuthState>(
+      'a new role moves the user to the new home screen',
+      setUp: () => gateway = FakeAuthGateway(hasSession: true),
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        profiles.json = meJson(role: 'teacher');
+        bloc.add(const AuthProfileRefreshRequested());
+      },
+      expect: () => const [
+        AuthState.authenticated(role: UserRole.student),
+        AuthState.authenticated(role: UserRole.teacher),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'the same role changes nothing',
+      setUp: () => gateway = FakeAuthGateway(hasSession: true),
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const AuthProfileRefreshRequested());
+      },
+      expect: () => const [AuthState.authenticated(role: UserRole.student)],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a failed reload keeps the current screen',
+      setUp: () => gateway = FakeAuthGateway(hasSession: true),
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        profiles.error = _offline;
+        bloc.add(const AuthProfileRefreshRequested());
+      },
+      expect: () => const [AuthState.authenticated(role: UserRole.student)],
+      verify: (_) => expect(gateway.signOutCalls, 0),
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'signed out: nothing to reload',
+      build: build,
+      act: (bloc) => bloc.add(const AuthProfileRefreshRequested()),
+      expect: () => const <AuthState>[],
+      verify: (_) => expect(profiles.requestedCodes, isEmpty),
+    );
+  });
+
   group('AC-AUTH-5: session across restarts (AUTH-12)', () {
     const serverDown = ApiError(
       code: 'internal_error',
@@ -471,7 +520,6 @@ void main() {
   });
 }
 
-/// Supabase removes the local session first, then the network call fails.
 class _OfflineSignOutGateway extends FakeAuthGateway {
   _OfflineSignOutGateway() : super(hasSession: true);
 

@@ -28,7 +28,6 @@ class EduSyncApp extends StatefulWidget {
 
   final ApiClient? apiClient;
 
-  /// Sent with every request so the backend can rate-limit per device (AUTH-08).
   final String? deviceId;
 
   @override
@@ -43,6 +42,8 @@ class _EduSyncAppState extends State<EduSyncApp> {
         deviceId: widget.deviceId,
         refreshToken: widget.authGateway.refreshAccessToken,
         onSessionRejected: widget.authGateway.signOut,
+        onAccessDenied: widget.authGateway.signOut,
+        onForbidden: () => _auth.add(const AuthProfileRefreshRequested()),
       );
   late final ProfileRepository _profiles = ProfileRepository.fromApi(_api);
   late final UniversityRepository _universities =
@@ -88,7 +89,8 @@ class _EduSyncAppState extends State<EduSyncApp> {
         child: BlocListener<AuthBloc, AuthState>(
           listenWhen: (prev, next) =>
               prev.profileLoaded != next.profileLoaded ||
-              prev.status != next.status,
+              prev.status != next.status ||
+              prev.role != next.role,
           listener: (context, auth) {
             if (auth.profileLoaded) {
               unawaited(_profile.load());

@@ -36,5 +36,8 @@ class ProfileCubit extends Cubit<ProfileState> {
     }
   }
 
+  void updated(UserProfile profile) =>
+      emit(ProfileState(status: ProfileStatus.loaded, profile: profile));
+
   void clear() => emit(const ProfileState());
 }

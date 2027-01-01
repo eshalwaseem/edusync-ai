@@ -28,6 +28,9 @@ ENDPOINT_ISOLATION = {
     "and no university data (tests/test_sign_in.py)",
     ("POST", "/api/v1/me/password"): "changes only the caller's own login, taken from the token "
     "(test_password_change_touches_only_the_callers_account)",
+    ("PATCH", "/api/v1/me"): "test_profile_update_db.py: "
+    "test_the_api_saves_the_callers_name_and_phone_only, "
+    "test_the_database_refuses_another_users_row",
     ("GET", "/api/v1/university/sign-in-policy"): "test_sign_in_policy_db.py: "
     "test_saving_changes_only_the_callers_university, "
     "test_row_level_security_hides_other_universities",

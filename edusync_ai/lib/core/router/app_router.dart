@@ -9,6 +9,7 @@ import '../../features/change_password/view/view.dart';
 import '../../features/dashboard/view/view.dart';
 import '../../features/forgot_password/view/view.dart';
 import '../../features/login/view/view.dart';
+import '../../features/profile/view/view.dart';
 import '../../features/reset_password/view/view.dart';
 import '../../features/splash/view/view.dart';
 import 'not_found_page.dart';
@@ -61,6 +62,10 @@ class AppRouter {
         GoRoute(
           path: Routes.admin,
           builder: (context, state) => const AdminHomePage(),
+        ),
+        GoRoute(
+          path: Routes.profile,
+          builder: (context, state) => const ProfilePage(),
         ),
       ],
       errorBuilder: (context, state) => const NotFoundPage(),

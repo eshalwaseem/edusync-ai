@@ -80,8 +80,6 @@ def change(client, account, current, new):
     )
 
 
-
-
 def test_temporary_password_blocks_every_other_endpoint(client, newcomer):
     response = client.get("/api/v1/test-protected", headers=auth(make_token(newcomer.id)))
     assert response.status_code == 403
@@ -102,8 +100,6 @@ def test_after_the_change_everything_works(client, newcomer, supabase):
     assert me["must_change_password"] is False
     response = client.get("/api/v1/test-protected", headers=auth(make_token(newcomer.id)))
     assert response.status_code == 200
-
-
 
 
 def test_new_password_equal_to_the_temporary_one_is_refused(client, newcomer, supabase):
@@ -145,8 +141,6 @@ def test_new_password_needs_8_characters(client, newcomer):
     response = change(client, newcomer, TEMPORARY, "short")
     assert response.status_code == 422
     assert response.json()["code"] == "validation_failed"
-
-
 
 
 def test_wrong_temporary_password_is_refused(client, newcomer, supabase):

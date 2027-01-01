@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from typing import Annotated
 
 import pytest
 from fastapi import APIRouter, Depends
@@ -75,8 +76,6 @@ def refused(call):
     return error.value.status_code == 403 and error.value.code == "forbidden"
 
 
-
-
 def test_teacher_acts_on_an_assigned_course():
     p = permission("teacher", Capability.MANAGE_MATERIALS)
     db = FakeTenantSession(tenant_of(p), teaching={(p.account.id, COURSE_A)})
@@ -132,8 +131,6 @@ def test_course_queries_use_the_callers_user_and_university():
     assert params["university_id"] == p.account.university.id
 
 
-
-
 def test_society_lead_organizes_their_own_societys_events():
     for society in (CODING, DEBATE_ORGANIZER):
         p = permission("student", Capability.SUBMIT_EVENTS, Assignments(societies=(society,)))
@@ -148,7 +145,7 @@ def test_society_lead_is_refused_another_societys_event():
 
 
 def test_a_plain_member_does_not_organize():
-    member = SocietyAssignment(CODING.id, CODING.name, "member") 
+    member = SocietyAssignment(CODING.id, CODING.name, "member")
     p = permission("student", Capability.SUBMIT_EVENTS, Assignments(societies=(member,)))
     assert not organizes_event(p, society_id=CODING.id, department_id=None)
 
@@ -181,8 +178,6 @@ def test_event_staff_check_in_only_at_their_event():
     assert refused(lambda: ensure_event_staff(p, uuid.uuid4()))
 
 
-
-
 @pytest.fixture
 def api():
     teacher, other_teacher = _account(role="teacher"), _account(role="teacher")
@@ -196,7 +191,7 @@ def api():
     async def upload(
         course_id: uuid.UUID,
         db: TenantDb,
-        permission: Permission = Depends(require(Capability.MANAGE_MATERIALS)),  
+        permission: Annotated[Permission, Depends(require(Capability.MANAGE_MATERIALS))],
     ):
         await ensure_course_access(permission, db, course_id)
         return {"ok": True}
@@ -205,7 +200,7 @@ def api():
     async def materials(
         course_id: uuid.UUID,
         db: TenantDb,
-        permission: Permission = Depends(require(Capability.VIEW_MATERIALS)), 
+        permission: Annotated[Permission, Depends(require(Capability.VIEW_MATERIALS))],
     ):
         await ensure_course_access(permission, db, course_id)
         return {"ok": True}
@@ -242,11 +237,11 @@ def test_api_teacher_uploads_only_to_their_own_course(api):
 def test_api_student_sees_only_enrolled_course_materials(api):
     call, _, student, _ = api
     assert call("GET", student, COURSE_A) == 200
-    assert call("GET", student, COURSE_B) == 403 
+    assert call("GET", student, COURSE_B) == 403
 
 
 def test_api_role_refusals_come_before_ownership(api):
     call, _, student, admin = api
-    assert call("POST", student, COURSE_A) == 403 
-    assert call("POST", admin, COURSE_A) == 403 
+    assert call("POST", student, COURSE_A) == 403
+    assert call("POST", admin, COURSE_A) == 403
     assert call("GET", admin, COURSE_B) == 200

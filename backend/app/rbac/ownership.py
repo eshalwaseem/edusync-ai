@@ -6,7 +6,6 @@ from app.core.tenant import TenantSession
 from app.rbac.permissions import Access, Actor, Permission, forbidden
 from app.rbac.roles import Assignments, derive_responsibilities
 
-
 _TEACHES = text(
     "select exists (select 1 from public.course_teachers "
     "where course_id = :course_id and teacher_id = :user_id "
@@ -38,9 +37,6 @@ async def ensure_course_access(
     if Actor.STUDENT in permission.actors and await enrolled_in_course(db, course_id):
         return
     raise forbidden()
-
-
-# --- societies, departments and events (from the stored assignments, RBAC-01) ---------
 
 
 def _held(permission: Permission) -> Assignments:

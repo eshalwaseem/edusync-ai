@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.auth.guard import check_password
 from app.auth.lockout import Lockouts, Policy
+from app.auth.password_rules import RULE, password_problem
 from app.auth.supabase_auth import PasswordRejected, SupabaseAuthClient
 from app.core.errors import ApiError
 from app.db.accounts import Accounts
@@ -42,7 +43,10 @@ def _same_password(temporary: bool) -> ApiError:
             "description": "same_password, wrong_current_password, weak_password, "
             "or validation_failed"
         },
-        429: {"description": "Locked after 3 wrong current passwords (account_locked)"},
+        429: {
+            "description": "Locked after the university's limit of wrong current passwords "
+            "(default 3; account_locked)"
+        },
     },
 )
 async def change_password(
@@ -61,6 +65,8 @@ async def change_password(
     temporary = account.must_change_password
     if body.new_password == body.current_password:
         raise _same_password(temporary)
+    if problem := password_problem(body.new_password):
+        raise ApiError(422, "weak_password", problem)
 
     try:
         await check_password(
@@ -80,11 +86,7 @@ async def change_password(
         except PasswordRejected as rejected:
             if rejected.reason == "same_password":
                 raise _same_password(temporary) from None
-            raise ApiError(
-                422,
-                "weak_password",
-                "Choose a stronger password: longer, with letters, numbers and symbols.",
-            ) from None
+            raise ApiError(422, "weak_password", RULE) from None
 
     await accounts.complete_password_change(account.id, set_new_password)
     return Response(status_code=204)

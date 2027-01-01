@@ -99,9 +99,9 @@ Never commit `.env`; it is ignored by git and CI scans for secrets. How to store
 | Endpoint | Token | What it does |
 |---|---|---|
 | `GET /api/v1/universities/lookup?code=DSU` or `?email=a@dsu.edu.pk` | none | Names the university for the login screen (AUTH-03). Unknown and suspended universities give the same `404`. |
-| `POST /api/v1/auth/sign-in` | none | Email and password; returns the Supabase session (AUTH-08). 3 failed attempts within 15 minutes lock the account for 15 minutes (`429 account_locked`, also banned in Supabase meanwhile); 10 attempts per device (`X-Device-Id`) per 15 minutes and a per-address limit (`429 rate_limited`). Needs `SUPABASE_SERVICE_ROLE_KEY`. |
+| `POST /api/v1/auth/sign-in` | none | Email and password; returns the Supabase session (AUTH-08). Failed attempts lock the account per the university's limit, by default 3 within 15 minutes for 15 minutes (`429 account_locked`, also banned in Supabase meanwhile; see below); 10 attempts per device (`X-Device-Id`) per 15 minutes and a per-address limit (`429 rate_limited`). Needs `SUPABASE_SERVICE_ROLE_KEY`. |
 | `GET /api/v1/me[?university_code=DSU]` | required | Profile, role and university (AUTH-05 to AUTH-07). Refuses an account of another university, an inactive account, a suspended university or a missing profile with the same `403 access_denied`. Works while the temporary password is still in use. |
-| `POST /api/v1/me/password` | required | `current_password`, `new_password` (AUTH-08, FR-006). The new one must differ (`422 same_password`); a wrong current password (`422 wrong_current_password`) counts towards the lockout. Clears `must_change_password`. |
+| `POST /api/v1/me/password` | required | `current_password`, `new_password` (AUTH-08, FR-006). The new one must differ (`422 same_password`) and follow the password rule below (`422 weak_password`); a wrong current password (`422 wrong_current_password`) counts towards the lockout. Clears `must_change_password`. |
 
 Every protected endpoint takes `account: CurrentAccount` (`app/core/access.py`). On every
 request it:
@@ -119,6 +119,42 @@ Only the user id is taken from the token; role and university always come from t
 (FR-012). `tests/test_access.py` fails if a new `/api/v1` route forgets `CurrentAccount`;
 public routes are listed in `PUBLIC_ROUTES` there.
 These endpoints read `public.profiles` and `public.universities` from `supabase/migrations`.
+
+## Failed sign-in limit per university
+
+Each university sets how many failed sign-ins lock an account and for how long
+(`public.university_sign_in_policies`). Without a saved value the platform default applies:
+`SIGN_IN_MAX_FAILURES=3`, `SIGN_IN_LOCK_MINUTES=15` in `.env`.
+
+| Endpoint | Who | Body |
+|---|---|---|
+| `GET /api/v1/university/sign-in-policy` | university administrator | — returns `max_failed_attempts`, `lock_minutes`, `is_default` |
+| `PUT /api/v1/university/sign-in-policy` | university administrator | `{"max_failed_attempts": 1-10, "lock_minutes": 1-1440}` |
+
+- Row-level security: an administrator reads and changes only their own university's row.
+- At sign-in the backend takes the limit of the account's university, or else of the email
+  domain's university, so an address without an account gets the same answer as a real one.
+- A change applies from the next failed attempt; a lock already running keeps its end time.
+- Until the admin screen exists, set it in the SQL Editor:
+  ```sql
+  insert into public.university_sign_in_policies (university_id, max_failed_attempts, lock_minutes)
+  select id, 5, 30 from public.universities where code = 'DSU'
+  on conflict (university_id) do update
+    set max_failed_attempts = excluded.max_failed_attempts, lock_minutes = excluded.lock_minutes;
+  ```
+
+## Password rule
+
+New passwords need at least 8 characters with an uppercase letter, a lowercase letter, a
+number and a special character (`app/auth/password_rules.py`, team decision 1 Jan 2027).
+The backend checks it on `POST /me/password`; the app checks it on every new-password field.
+A password reset by email goes to Supabase directly, so set the same rule there:
+
+1. Supabase → **Authentication → Providers → Email** (or Sign In / Providers → Email).
+2. **Minimum password length**: `8`.
+3. **Password requirements**: *Lowercase, uppercase letters, digits and symbols*. Save.
+
+Temporary passwords made by `provision_university` already follow the rule.
 
 ## Roles and responsibilities (RBAC-01)
 

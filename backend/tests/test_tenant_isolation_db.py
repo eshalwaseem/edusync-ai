@@ -19,7 +19,6 @@ JWT_SECRET = "tenant-isolation-test-secret-at-least-32-chars"
 DSU_ID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 ETU_ID = uuid.UUID("22222222-2222-4222-8222-222222222222")
 
-# Every endpoint and how its tenant isolation is tested. Add new endpoints here.
 ENDPOINT_ISOLATION = {
     ("GET", "/api/v1/health"): "public, returns no university data",
     ("GET", "/api/v1/universities/lookup"): "public, returns only code and name (FR-002)",
@@ -29,6 +28,11 @@ ENDPOINT_ISOLATION = {
     "and no university data (tests/test_sign_in.py)",
     ("POST", "/api/v1/me/password"): "changes only the caller's own login, taken from the token "
     "(test_password_change_touches_only_the_callers_account)",
+    ("GET", "/api/v1/university/sign-in-policy"): "test_sign_in_policy_db.py: "
+    "test_saving_changes_only_the_callers_university, "
+    "test_row_level_security_hides_other_universities",
+    ("PUT", "/api/v1/university/sign-in-policy"): "test_sign_in_policy_db.py: "
+    "test_saving_changes_only_the_callers_university",
 }
 
 pytestmark = pytest.mark.skipif(not DB_URL, reason="set TEST_SUPABASE_DATABASE_URL to run")
@@ -73,7 +77,6 @@ def users():
         ]
     _sql(statements)
     yield created
-    # Deleting the auth user deletes the profile too (on delete cascade).
     _sql([("delete from auth.users where id = any(:ids)", {"ids": list(created.values())})])
 
 

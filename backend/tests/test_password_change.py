@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
 from app.auth.lockout import get_lockout_store
+from app.auth.password_rules import RULE
 from app.auth.supabase_auth import get_supabase_auth
 from app.core.access import CurrentAccount
 from app.core.config import Settings
@@ -143,6 +144,19 @@ def test_new_password_needs_8_characters(client, newcomer):
     assert response.json()["code"] == "validation_failed"
 
 
+@pytest.mark.parametrize(
+    "new",
+    ["alllowercase-1!", "ALLUPPERCASE-1!", "NoNumberHere!!", "NoSymbolHere123"],
+    ids=["no uppercase", "no lowercase", "no number", "no special character"],
+)
+def test_new_password_must_mix_character_types(client, newcomer, supabase, new):
+    response = change(client, newcomer, TEMPORARY, new)
+    assert response.status_code == 422
+    assert response.json()["code"] == "weak_password"
+    assert response.json()["message"] == RULE
+    assert supabase.password_sets == []
+
+
 def test_wrong_temporary_password_is_refused(client, newcomer, supabase):
     response = change(client, newcomer, "not-it", NEW)
     assert response.status_code == 422
@@ -181,7 +195,7 @@ def test_password_change_touches_only_the_callers_account(client, newcomer, supa
         json={"current_password": TEMPORARY, "new_password": NEW, "user_id": str(other.id)},
         headers=auth(make_token(newcomer.id)),
     )
-    assert response.status_code == 422  # unknown field refused
+    assert response.status_code == 422
 
     assert change(client, newcomer, TEMPORARY, NEW).status_code == 204
     assert [user for user, _ in supabase.password_sets] == [newcomer.id]

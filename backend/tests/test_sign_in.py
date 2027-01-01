@@ -3,7 +3,7 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 
-from app.auth.lockout import get_lockout_store
+from app.auth.lockout import LockoutPolicy, get_lockout_store
 from app.auth.supabase_auth import get_supabase_auth
 from app.core.config import Settings
 from app.main import create_app
@@ -171,6 +171,48 @@ def test_values_come_from_settings(supabase, store, clock):
     response = sign_in(client, "wrong-5")
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "1800"
+
+
+# --- limits per university ---------------------------------------------------------------
+
+
+def test_each_university_sets_its_own_limit(supabase, clock):
+    # DSU allows 5 attempts and locks for 30 minutes; the platform default stays 3 / 15.
+    store = MemoryLockoutStore({EMAIL: USER_ID}, policies={"dsu.edu.pk": LockoutPolicy.of(5, 30)})
+    client = _client(supabase, store)
+    for attempt in range(4):
+        assert sign_in(client, f"wrong-{attempt}").status_code == 401
+    response = sign_in(client, "wrong-5")
+
+    assert response.status_code == 429
+    assert response.json()["message"] == "Too many failed attempts. Try again in 30 minutes."
+    assert response.headers["Retry-After"] == "1800"
+    assert supabase.bans == [(USER_ID, 30)]  # the Supabase ban lasts as long
+
+
+def test_a_stricter_university_locks_sooner(supabase, clock):
+    store = MemoryLockoutStore({EMAIL: USER_ID}, policies={"dsu.edu.pk": LockoutPolicy.of(1, 5)})
+    response = sign_in(_client(supabase, store), "wrong")
+    assert response.status_code == 429
+    assert response.json()["message"] == "Too many failed attempts. Try again in 5 minutes."
+
+
+def test_a_university_without_its_own_limit_uses_the_default(supabase, clock):
+    store = MemoryLockoutStore(
+        {EMAIL: USER_ID}, policies={"etu.edusync.test": LockoutPolicy.of(5, 30)}
+    )
+    client = _client(supabase, store)
+    sign_in(client, "wrong-1")
+    sign_in(client, "wrong-2")
+    assert sign_in(client, "wrong-3").status_code == 429
+
+
+def test_unknown_addresses_of_a_university_get_its_limit_too(supabase, clock):
+    store = MemoryLockoutStore(policies={"dsu.edu.pk": LockoutPolicy.of(5, 30)})
+    client = _client(supabase, store)
+    for attempt in range(4):
+        assert sign_in(client, f"wrong-{attempt}", email="nobody@dsu.edu.pk").status_code == 401
+    assert sign_in(client, "wrong-5", email="nobody@dsu.edu.pk").status_code == 429
 
 
 def test_sign_in_without_the_service_role_key_is_unavailable(store, clock):

@@ -124,6 +124,23 @@ Only the user id is taken from the token; role and university always come from t
 public routes are listed in `PUBLIC_ROUTES` there.
 These endpoints read `public.profiles` and `public.universities` from `supabase/migrations`.
 
+## Dashboard (DASH-01)
+
+`GET /api/v1/dashboard` returns the dashboard of the **caller's own role**, with data of their own
+university only (NFR-020: queries run through `TenantDb`, row-level security plus
+`:university_id`). There is no way to ask for another role's dashboard.
+
+| Role | Fields | Filled now | Filled later |
+|---|---|---|---|
+| `student` (FR-051) | `enrolled_courses`, `recent_materials`, `ai_assistant_available` | AI Course Assistant shortcut | courses and materials (CRS-01, MAT-01 → DASH-05) |
+| `teacher` (FR-053) | `assigned_courses` (with `enrolled_students`), `recent_materials` | — | courses and materials (DASH-05) |
+| `university_admin` (FR-055) | `totals` (`students`, `teachers`, `courses`), `faculties` with `departments` | students and teachers (active and inactive accounts) | courses (DASH-05), faculties and departments (UNI-01/02) |
+
+Every answer has `role` (which of the three shapes it is) and `university` (`code`, `name`).
+Empty lists mean "nothing yet": the app shows its empty state. Not available before the temporary
+password is changed. Tests: `tests/test_dashboard.py`, `tests/test_dashboard_db.py` (each
+administrator's totals count only their own university).
+
 ## Failed sign-in limit per university
 
 Each university sets how many failed sign-ins lock an account and for how long

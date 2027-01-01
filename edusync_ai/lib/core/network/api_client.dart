@@ -8,12 +8,13 @@ class ApiClient {
     required Future<String?> Function() tokenProvider,
     String? deviceId,
     Dio? dio,
+    Future<String?> Function()? refreshToken,
+    Future<void> Function()? onSessionRejected,
   }) : _dio = dio ??
             Dio(
               BaseOptions(
                 baseUrl: baseUrl,
                 connectTimeout: const Duration(seconds: 10),
-                // NFR-004: AI answers may take up to 30 s before timing out.
                 receiveTimeout: const Duration(seconds: 30),
                 headers: {'Accept': 'application/json'},
               ),
@@ -21,19 +22,63 @@ class ApiClient {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) async {
-          final token = await tokenProvider();
+          final token =
+              options.extra[_retried] == true ? null : await tokenProvider();
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           }
-          // AUTH-08: the backend limits sign-in attempts per device.
           if (deviceId != null) options.headers['X-Device-Id'] = deviceId;
           handler.next(options);
+        },
+        onError: (error, handler) async {
+          if (refreshToken == null || !_tokenRejected(error)) {
+            handler.next(error);
+            return;
+          }
+
+          final String? fresh;
+          try {
+            fresh = await _refreshOnce(refreshToken);
+          } on Object {
+            handler.next(error);
+            return;
+          }
+          if (fresh == null) {
+            await onSessionRejected?.call();
+            handler.next(error);
+            return;
+          }
+          final options = error.requestOptions
+            ..extra[_retried] = true
+            ..headers['Authorization'] = 'Bearer $fresh';
+          try {
+            handler.resolve(await _dio.fetch<dynamic>(options));
+            return;
+          } on DioException catch (retryError) {
+            if (retryError.response?.statusCode == 401) {
+              await onSessionRejected?.call();
+            }
+            handler.next(retryError);
+            return;
+          }
         },
       ),
     );
   }
 
   final Dio _dio;
+
+  static const _retried = 'edusync.retried_after_refresh';
+
+  Future<String?>? _refreshing;
+
+  Future<String?> _refreshOnce(Future<String?> Function() refresh) =>
+      _refreshing ??= refresh().whenComplete(() => _refreshing = null);
+
+  static bool _tokenRejected(DioException error) =>
+      error.response?.statusCode == 401 &&
+      error.requestOptions.headers.containsKey('Authorization') &&
+      error.requestOptions.extra[_retried] != true;
 
   Future<Map<String, dynamic>> getJson(
     String path, {

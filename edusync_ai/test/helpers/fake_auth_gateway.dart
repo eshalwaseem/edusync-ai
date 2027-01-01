@@ -38,6 +38,19 @@ class FakeAuthGateway implements AuthGateway {
     _changes.add(true);
   }
 
+  /// What [refreshAccessToken] returns; set [refreshError] to simulate offline.
+  String? refreshedToken = 'refreshed-token';
+  Object? refreshError;
+  int refreshCalls = 0;
+
+  @override
+  Future<String?> refreshAccessToken() async {
+    refreshCalls++;
+    final error = refreshError;
+    if (error != null) throw error;
+    return refreshedToken;
+  }
+
   @override
   Future<void> signOut() async {
     signOutCalls++;
@@ -45,8 +58,6 @@ class FakeAuthGateway implements AuthGateway {
     _changes.add(false);
   }
 
-  /// Simulates Supabase failing to refresh the token: the session ends
-  /// without the app asking for it.
   void endSession() {
     _hasSession = false;
     _changes.add(false);

@@ -41,6 +41,8 @@ class _EduSyncAppState extends State<EduSyncApp> {
         baseUrl: AppEnv.apiV1,
         tokenProvider: widget.authGateway.accessToken,
         deviceId: widget.deviceId,
+        refreshToken: widget.authGateway.refreshAccessToken,
+        onSessionRejected: widget.authGateway.signOut,
       );
   late final ProfileRepository _profiles = ProfileRepository.fromApi(_api);
   late final UniversityRepository _universities =
@@ -102,8 +104,7 @@ class _EduSyncAppState extends State<EduSyncApp> {
               darkTheme: AppTheme.dark(),
               themeMode: themeMode,
               routerConfig: _router.router,
-              // A corner banner makes dev and staging builds impossible to
-              // mistake for production during demos.
+
               builder: (context, child) {
                 final content = child ?? const SizedBox.shrink();
                 if (flavor == AppFlavor.prod) return content;

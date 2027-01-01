@@ -41,6 +41,8 @@ abstract interface class AuthGateway {
 
   Future<String?> accessToken();
 
+  Future<String?> refreshAccessToken();
+
   Future<void> signInWithPassword({
     required String email,
     required String password,
@@ -76,6 +78,7 @@ class SupabaseAuthGateway implements AuthGateway {
       .where((state) => state.event != AuthChangeEvent.passwordRecovery)
       .map((state) => state.session != null)
       .distinct()
+      // Errors from links are reported on [resetLinks].
       .handleError((Object _) {});
 
   @override
@@ -144,7 +147,6 @@ class SupabaseAuthGateway implements AuthGateway {
   Future<String?> accessToken() async {
     final session = _client.auth.currentSession;
     if (session == null || !session.isExpired) return session?.accessToken;
-
     try {
       final refreshed = await _client.auth.refreshSession();
       return refreshed.session?.accessToken;
@@ -154,6 +156,19 @@ class SupabaseAuthGateway implements AuthGateway {
       return null;
     } on Object {
       return session.accessToken;
+    }
+  }
+
+  @override
+  Future<String?> refreshAccessToken() async {
+    if (_client.auth.currentSession == null) return null;
+    try {
+      final refreshed = await _client.auth.refreshSession();
+      return refreshed.session?.accessToken;
+    } on AuthRetryableFetchException {
+      rethrow;
+    } on AuthException {
+      return null;
     }
   }
 

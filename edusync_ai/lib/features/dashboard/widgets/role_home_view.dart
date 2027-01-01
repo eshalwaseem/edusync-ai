@@ -8,6 +8,7 @@ import '../../../core/router/routes.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../cubit/dashboard_cubit.dart';
+import 'role_drawer.dart';
 import 'theme_menu_button.dart';
 
 class RoleHomeView extends StatelessWidget {
@@ -31,6 +32,7 @@ class RoleHomeView extends StatelessWidget {
     );
 
     return Scaffold(
+      drawer: const RoleDrawer(),
       appBar: AppBar(
         title: Text(firstName.isEmpty ? title : 'Hi, $firstName'),
         actions: [

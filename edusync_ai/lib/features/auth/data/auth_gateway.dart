@@ -1,11 +1,27 @@
+import 'dart:async';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/config/auth_links.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error.dart';
 
 class SignInFailure implements Exception {
   const SignInFailure([this.message]);
+
   final String? message;
+}
+
+enum ResetLink {
+  opened,
+
+  invalid,
+}
+
+class PasswordResetFailure implements Exception {
+  const PasswordResetFailure(this.message);
+
+  final String message;
 }
 
 typedef SignInApi = Future<Map<String, dynamic>> Function(
@@ -31,6 +47,12 @@ abstract interface class AuthGateway {
   });
 
   Future<void> signOut();
+
+  Stream<ResetLink> get resetLinks;
+
+  Future<void> requestPasswordReset(String email);
+
+  Future<void> setNewPassword(String password);
 }
 
 class SupabaseAuthGateway implements AuthGateway {
@@ -51,8 +73,73 @@ class SupabaseAuthGateway implements AuthGateway {
 
   @override
   Stream<bool> get sessionChanges => _client.auth.onAuthStateChange
-      .map((event) => event.session != null)
-      .distinct();
+      .where((state) => state.event != AuthChangeEvent.passwordRecovery)
+      .map((state) => state.session != null)
+      .distinct()
+      // Errors from links are reported on [resetLinks].
+      .handleError((Object _) {});
+
+  @override
+  Stream<ResetLink> get resetLinks => _client.auth.onAuthStateChange.transform(
+        StreamTransformer<AuthState, ResetLink>.fromHandlers(
+          handleData: (state, sink) {
+            if (state.event == AuthChangeEvent.passwordRecovery) {
+              sink.add(ResetLink.opened);
+            }
+          },
+          handleError: (error, stackTrace, sink) {
+            if (error is AuthException) sink.add(ResetLink.invalid);
+          },
+        ),
+      );
+
+  static const _linkExpired =
+      'This reset link has expired. Request a new one.';
+
+  static const _offline =
+      "Can't reach the server. Check your connection and try again.";
+
+  @override
+  Future<void> requestPasswordReset(String email) async {
+    try {
+      await _client.auth.resetPasswordForEmail(
+        email,
+        redirectTo: AuthLinks.resetPassword,
+      );
+    } on AuthRetryableFetchException {
+      throw const PasswordResetFailure(_offline);
+    } on AuthException catch (error) {
+      if (error.statusCode == '429' ||
+          error.code == 'over_email_send_rate_limit') {
+        throw const PasswordResetFailure(
+          'Too many reset emails were sent. Please wait 1 hour, then try again.',
+        );
+      }
+      throw const PasswordResetFailure(
+        'We could not send the email. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<void> setNewPassword(String password) async {
+    try {
+      await _client.auth.updateUser(UserAttributes(password: password));
+    } on AuthRetryableFetchException {
+      throw const PasswordResetFailure(_offline);
+    } on AuthSessionMissingException {
+      throw const PasswordResetFailure(_linkExpired);
+    } on AuthException catch (error) {
+      throw PasswordResetFailure(switch (error.code) {
+        'same_password' =>
+          'Your new password must be different from your old password.',
+        'weak_password' =>
+          'Choose a stronger password: longer, with letters, numbers and symbols.',
+        'session_not_found' || 'session_expired' || 'bad_jwt' => _linkExpired,
+        _ => 'We could not save your password. Please try again.',
+      });
+    }
+  }
 
   @override
   Future<String?> accessToken() async =>

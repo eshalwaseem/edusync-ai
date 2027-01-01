@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/form_status.dart';
@@ -16,7 +18,9 @@ class ForgotPasswordView extends StatelessWidget {
 
     return BlocConsumer<ForgotPasswordCubit, ForgotPasswordState>(
       listenWhen: (prev, next) =>
-          prev.status != next.status && next.message != null,
+          prev.status != next.status &&
+          next.status == FormStatus.failure &&
+          next.message != null,
       listener: (context, state) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
@@ -24,6 +28,22 @@ class ForgotPasswordView extends StatelessWidget {
       },
       builder: (context, state) {
         final submitting = state.status == FormStatus.submitting;
+        if (state.status == FormStatus.success) {
+          return Scaffold(
+            appBar: AppBar(),
+            body: AuthFormLayout(
+              title: 'Check your email',
+              subtitle: state.message ?? ForgotPasswordCubit.sent,
+              children: [
+                FilledButton(
+                  key: const Key('forgot_backToSignIn'),
+                  onPressed: () => context.go(Routes.login),
+                  child: const Text('Back to sign in'),
+                ),
+              ],
+            ),
+          );
+        }
         return Scaffold(
           appBar: AppBar(),
           body: AuthFormLayout(

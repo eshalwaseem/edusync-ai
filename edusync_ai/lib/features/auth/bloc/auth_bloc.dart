@@ -27,11 +27,15 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthSignInRequested>(_onSignInRequested);
     on<AuthSignOutRequested>(_onSignOutRequested);
     on<AuthPasswordChanged>(_onPasswordChanged);
+    on<AuthNewPasswordSaved>(_onNewPasswordSaved);
     on<_AuthSessionChanged>(_onSessionChanged);
     on<_AuthProfileRequested>(_onProfileRequested);
+    on<_AuthResetLinkReceived>(_onResetLinkReceived);
 
     _subscription = gateway.sessionChanges
         .listen((hasSession) => add(_AuthSessionChanged(hasSession)));
+    _resetLinks = gateway.resetLinks
+        .listen((link) => add(_AuthResetLinkReceived(link)));
     if (gateway.hasSession) add(const _AuthProfileRequested());
   }
 
@@ -39,9 +43,17 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final ProfileRepository _profiles;
   final UniversityRepository _universities;
   StreamSubscription<bool>? _subscription;
+  StreamSubscription<ResetLink>? _resetLinks;
 
   static const genericError =
       'We could not sign you in. Check your details and try again.';
+
+  static const resetLinkInvalid =
+      'This password reset link has expired or was already used. '
+      'Tap "Forgot password?" to get a new one.';
+
+  static const passwordResetDone =
+      'Your password was changed. Sign in with your new password.';
 
   static const identifyError =
       'We could not identify your university from this email. '
@@ -74,8 +86,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     try {
       await _gateway.signInWithPassword(email: email, password: event.password);
     } on SignInFailure catch (failure) {
-      // Locked account, too many attempts or offline: say so (AUTH-08).
-      // Anything else gets the generic message.
       emit(AuthState.unauthenticated(message: failure.message ?? genericError));
       return;
     }
@@ -117,6 +127,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       return;
     }
     if (state.isSigningIn) return;
+    if (state.status == AuthStatus.resettingPassword) return;
     if (state.status != AuthStatus.authenticated) {
       emit(const AuthState.authenticated());
       add(const _AuthProfileRequested());
@@ -155,10 +166,34 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   void _onPasswordChanged(AuthPasswordChanged event, Emitter<AuthState> emit) {
     if (state.role != null) {
-      // The cached profile still says must_change_password; load it fresh later.
       _profiles.clear();
       emit(AuthState.authenticated(role: state.role));
     }
+  }
+
+  void _onResetLinkReceived(
+    _AuthResetLinkReceived event,
+    Emitter<AuthState> emit,
+  ) {
+    switch (event.link) {
+      case ResetLink.opened:
+        _profiles.clear();
+        emit(const AuthState.resettingPassword());
+      case ResetLink.invalid:
+        // Someone already signed in who taps an old link is not disturbed.
+        if (state.status == AuthStatus.authenticated) return;
+        emit(const AuthState.unauthenticated(message: resetLinkInvalid));
+    }
+  }
+
+
+  Future<void> _onNewPasswordSaved(
+    AuthNewPasswordSaved event,
+    Emitter<AuthState> emit,
+  ) async {
+    _profiles.clear();
+    await _gateway.signOut();
+    emit(const AuthState.unauthenticated(notice: passwordResetDone));
   }
 
   Future<void> _signOutWith(Emitter<AuthState> emit, String? message) async {
@@ -170,6 +205,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   @override
   Future<void> close() async {
     await _subscription?.cancel();
+    await _resetLinks?.cancel();
     return super.close();
   }
 }

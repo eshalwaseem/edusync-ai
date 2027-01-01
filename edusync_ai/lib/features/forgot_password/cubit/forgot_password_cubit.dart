@@ -1,8 +1,9 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../auth/utils/auth_validators.dart';
 import '../../../shared/models/form_status.dart';
+import '../../auth/data/auth_gateway.dart';
+import '../../auth/utils/auth_validators.dart';
 
 class ForgotPasswordState extends Equatable {
   const ForgotPasswordState({
@@ -38,7 +39,13 @@ class ForgotPasswordState extends Equatable {
 }
 
 class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
-  ForgotPasswordCubit() : super(const ForgotPasswordState());
+  ForgotPasswordCubit(this._gateway) : super(const ForgotPasswordState());
+
+  final AuthGateway _gateway;
+
+  static const sent =
+      'If an account exists for this email, we have sent a link to choose a '
+      'new password. Open it on this phone. It expires in 15 minutes.';
 
   void emailChanged(String value) =>
       emit(state.copyWith(email: value, status: FormStatus.editing));
@@ -50,13 +57,11 @@ class ForgotPasswordCubit extends Cubit<ForgotPasswordState> {
       return;
     }
     emit(state.copyWith(showErrors: true, status: FormStatus.submitting));
-
-    emit(
-      state.copyWith(
-        showErrors: true,
-        status: FormStatus.notAvailable,
-        message: 'Password reset is built in Sprint 2 (AUTH-10).',
-      ),
-    );
+    try {
+      await _gateway.requestPasswordReset(state.email.trim().toLowerCase());
+      emit(state.copyWith(status: FormStatus.success, message: sent));
+    } on PasswordResetFailure catch (failure) {
+      emit(state.copyWith(status: FormStatus.failure, message: failure.message));
+    }
   }
 }

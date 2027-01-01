@@ -10,6 +10,11 @@ class FakeAuthGateway implements AuthGateway {
 
   String? failureMessage;
   final _changes = StreamController<bool>.broadcast();
+  final _resetLinks = StreamController<ResetLink>.broadcast();
+
+  PasswordResetFailure? resetFailure;
+  final resetRequests = <String>[];
+  final newPasswords = <String>[];
   int signInCalls = 0;
   int signOutCalls = 0;
 
@@ -40,5 +45,28 @@ class FakeAuthGateway implements AuthGateway {
     _changes.add(false);
   }
 
-  Future<void> dispose() => _changes.close();
+  @override
+  Stream<ResetLink> get resetLinks => _resetLinks.stream;
+
+  /// Simulates opening a reset link from the email.
+  void openResetLink(ResetLink link) => _resetLinks.add(link);
+
+  @override
+  Future<void> requestPasswordReset(String email) async {
+    resetRequests.add(email);
+    final failure = resetFailure;
+    if (failure != null) throw failure;
+  }
+
+  @override
+  Future<void> setNewPassword(String password) async {
+    newPasswords.add(password);
+    final failure = resetFailure;
+    if (failure != null) throw failure;
+  }
+
+  Future<void> dispose() async {
+    await _changes.close();
+    await _resetLinks.close();
+  }
 }

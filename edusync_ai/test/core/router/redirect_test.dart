@@ -20,6 +20,21 @@ void main() {
       expect(resolveRedirect(s, Routes.forgotPassword), isNull);
     });
 
+    test('a reset link allows only the new-password screen (AUTH-10)', () {
+      const s = AuthState.resettingPassword();
+      expect(resolveRedirect(s, Routes.resetPassword), isNull);
+      expect(resolveRedirect(s, Routes.student), Routes.resetPassword);
+      expect(resolveRedirect(s, Routes.login), Routes.resetPassword);
+      expect(resolveRedirect(s, Routes.splash), Routes.resetPassword);
+    });
+
+    test('the new-password screen needs a reset link', () {
+      expect(
+        resolveRedirect(const AuthState.unauthenticated(), Routes.resetPassword),
+        Routes.login,
+      );
+    });
+
     test('signed in without a loaded profile waits on the splash', () {
       const s = AuthState.authenticated();
       expect(resolveRedirect(s, Routes.login), Routes.splash);

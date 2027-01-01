@@ -1,6 +1,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:edusync_ai/core/network/api_error.dart';
 import 'package:edusync_ai/features/auth/bloc/auth_bloc.dart';
+import 'package:edusync_ai/features/auth/data/auth_gateway.dart';
 import 'package:edusync_ai/features/auth/models/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -276,9 +277,54 @@ void main() {
       },
       expect: () => const [AuthState.authenticated(role: UserRole.teacher)],
       verify: (_) {
-        // The cached profile still said must_change_password; it is dropped.
         expect(profiles.repository.cached, isNull);
       },
+    );
+  });
+
+  group('AUTH-10: password reset links', () {
+    blocTest<AuthBloc, AuthState>(
+      'a valid link opens only the new-password screen',
+      build: build,
+      act: (bloc) => gateway.openResetLink(ResetLink.opened),
+      expect: () => const [AuthState.resettingPassword()],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'the link session does not sign the user in to their home screen',
+      build: build,
+      seed: () => const AuthState.resettingPassword(),
+      act: (bloc) =>
+          gateway.signInWithPassword(email: 'a@dsu.edu.pk', password: 'x'),
+      expect: () => const <AuthState>[],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'an expired or used link says so and points to a new request',
+      build: build,
+      act: (bloc) => gateway.openResetLink(ResetLink.invalid),
+      expect: () => const [
+        AuthState.unauthenticated(message: AuthBloc.resetLinkInvalid),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'an old link does not disturb someone already signed in',
+      build: build,
+      seed: () => const AuthState.authenticated(role: UserRole.student),
+      act: (bloc) => gateway.openResetLink(ResetLink.invalid),
+      expect: () => const <AuthState>[],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'after saving, the user signs in again with the new password',
+      build: build,
+      seed: () => const AuthState.resettingPassword(),
+      act: (bloc) => bloc.add(const AuthNewPasswordSaved()),
+      expect: () => const [
+        AuthState.unauthenticated(notice: AuthBloc.passwordResetDone),
+      ],
+      verify: (_) => expect(gateway.signOutCalls, 1),
     );
   });
 }

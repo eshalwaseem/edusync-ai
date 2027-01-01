@@ -8,6 +8,7 @@ import '../../features/change_password/view/view.dart';
 import '../../features/dashboard/view/view.dart';
 import '../../features/forgot_password/view/view.dart';
 import '../../features/login/view/view.dart';
+import '../../features/reset_password/view/view.dart';
 import '../../features/splash/view/view.dart';
 import 'not_found_page.dart';
 import 'redirect.dart';
@@ -36,6 +37,10 @@ class AppRouter {
         GoRoute(
           path: Routes.changePassword,
           builder: (context, state) => const ChangePasswordPage(),
+        ),
+        GoRoute(
+          path: Routes.resetPassword,
+          builder: (context, state) => const ResetPasswordPage(),
         ),
         GoRoute(
           path: Routes.student,

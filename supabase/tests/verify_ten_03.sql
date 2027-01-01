@@ -1,6 +1,3 @@
--- TEN-03 checks. Run in the Supabase SQL Editor after the migrations.
--- Every row should say PASS. Read-only: changes nothing.
-
 select 'set_university_status exists' as check_name,
        case when to_regprocedure('public.set_university_status(text, text)') is not null
             then 'PASS' else 'FAIL' end as result

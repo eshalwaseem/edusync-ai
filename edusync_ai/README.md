@@ -40,6 +40,11 @@ shows the message with **Try again**.
 **Assigned courses** with the number of enrolled students per course, and **Recently uploaded**.
 Same states: loading, an empty message per list, error with **Try again**.
 
+**University administrator (DASH-04, FR-055):** the university with an **Isolated** badge
+(its data is kept apart from other universities), totals of **Students**, **Teachers**,
+**Courses** and **Faculties**, **Add user** and **CSV import**, and **Faculties and departments**.
+Courses and faculties show 0 and an empty message until University structure exists (Sprint 3).
+
 ## Role-based navigation (RBAC-07, FR-050)
 
 Each screen has a **bottom bar** with four tabs, and the home screen lists the role's other

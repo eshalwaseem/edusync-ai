@@ -34,13 +34,17 @@ void main() {
     final theme = ThemeCubit();
     addTearDown(profile.close);
     addTearDown(theme.close);
+    // A tall screen, so the whole dashboard is built.
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       RepositoryProvider.value(
         value: DashboardRepository(fetch: fetch),
         child: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: profile),
-            BlocProvider.value(value: theme), // the theme button in the app bar
+            BlocProvider.value(value: theme), // the theme button in the header
           ],
           child: const MaterialApp(home: StudentHomePage()),
         ),
@@ -125,5 +129,30 @@ void main() {
 
     expect(calls, 2);
     expect(find.byKey(const Key('student_dashboard')), findsOneWidget);
+  });
+
+  testWidgets('the student home has the design layout and bottom bar',
+      (tester) async {
+    await open(
+      tester,
+      () async => _student(
+        courses: [
+          {'id': 'c1', 'code': 'SE-301', 'title': 'Software Design'},
+          {'id': 'c2', 'code': 'CS-402', 'title': 'Cloud Architecture'},
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home_header')), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('2 active'), findsOneWidget);
+    expect(find.text('Ask AI Assistant'), findsOneWidget);
+    expect(find.byKey(const Key('role_bottom_bar')), findsOneWidget);
+    for (final tab in ['Home', 'Courses', 'AI Chat', 'Profile']) {
+      expect(find.text(tab), findsOneWidget, reason: tab);
+    }
+    expect(find.byKey(const Key('home_more')), findsOneWidget);
+    expect(find.byKey(const Key('nav_materials')), findsOneWidget);
   });
 }

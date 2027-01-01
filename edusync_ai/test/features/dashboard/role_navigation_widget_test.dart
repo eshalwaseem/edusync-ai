@@ -1,4 +1,6 @@
+import 'package:edusync_ai/core/navigation/role_navigation.dart';
 import 'package:edusync_ai/features/auth/bloc/auth_bloc.dart';
+import 'package:edusync_ai/features/auth/models/user_role.dart';
 import 'package:edusync_ai/features/dashboard/view/view.dart';
 import 'package:edusync_ai/features/dashboard/widgets/widgets.dart';
 import 'package:edusync_ai/features/profile/cubit/profile_cubit.dart';
@@ -40,41 +42,52 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a student sees student menu items only (AC-RBAC-5)',
-      (tester) async {
-    await show(
-      tester,
-      const Scaffold(drawer: RoleDrawer(), body: SizedBox()),
-      me: meJson(),
-    );
-    final scaffold = tester.firstState<ScaffoldState>(find.byType(Scaffold));
-    scaffold.openDrawer();
-    await tester.pumpAndSettle();
+  Widget home(UserRole role) => Scaffold(
+        body: ListView(children: [RoleMoreSection(role: role)]),
+        bottomNavigationBar: RoleBottomBar(role: role, current: homeTabId),
+      );
 
-    expect(find.text('AI Course Assistant'), findsOneWidget);
-    expect(find.text('My courses'), findsOneWidget);
+  testWidgets('a student sees student tabs and items only (AC-RBAC-5)',
+      (tester) async {
+    await show(tester, home(UserRole.student), me: meJson());
+
+    expect(find.text('AI Chat'), findsOneWidget);
+    expect(find.text('Courses'), findsOneWidget);
+    expect(find.text('Course materials'), findsOneWidget);
+    expect(find.text('Users'), findsNothing);
     expect(find.text('Users and roles'), findsNothing);
+    expect(find.text('Attendance'), findsNothing);
     expect(find.text('Mark attendance'), findsNothing);
   });
 
-  testWidgets('an administrator sees administrator menu items only',
+  testWidgets('a teacher sees teacher tabs and items only', (tester) async {
+    await show(tester, home(UserRole.teacher), me: meJson(role: 'teacher'));
+
+    expect(find.text('Attendance'), findsOneWidget);
+    expect(find.text('AI Chat'), findsNothing);
+    expect(find.text('Users'), findsNothing);
+  });
+
+  testWidgets('an administrator sees administrator tabs and items only',
       (tester) async {
     await show(
       tester,
-      const Scaffold(drawer: RoleDrawer(), body: SizedBox()),
+      home(UserRole.universityAdmin),
       me: meJson(role: 'university_admin'),
     );
-    tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer();
-    await tester.pumpAndSettle();
 
-    expect(find.text('Users and roles'), findsOneWidget);
-    expect(find.text('AI Course Assistant'), findsNothing);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Users'), findsOneWidget);
+    expect(find.text('Structure'), findsOneWidget);
+    expect(find.text('Reports'), findsOneWidget);
+    expect(find.text('AI Chat'), findsNothing);
+    expect(find.text('Course materials'), findsNothing);
   });
 
   testWidgets('a society president also sees society events', (tester) async {
     await show(
       tester,
-      const Scaffold(drawer: RoleDrawer(), body: SizedBox()),
+      home(UserRole.student),
       me: {
         ...meJson(),
         'responsibilities': {
@@ -84,8 +97,6 @@ void main() {
         },
       },
     );
-    tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer();
-    await tester.pumpAndSettle();
 
     expect(find.text('Society events'), findsOneWidget);
   });

@@ -8,6 +8,11 @@ abstract final class AppColors {
 
   static const Color navy = Color(0xFF1E293B);
 
+  // Second action colour of the home screens (docs/edusync_ui_screens.pdf).
+  static const Color teal = Color(0xFF0F766E);
+
+  static const Color success = Color(0xFF15803D);
+
   static const Color pageBackground = Color(0xFFEEF2FF);
 
   static const Color fieldFill = Color(0xFFE8EDFC);

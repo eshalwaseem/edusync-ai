@@ -8,7 +8,7 @@ import '../../auth/bloc/auth_bloc.dart';
 import '../../auth/models/user_role.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../../profile/models/user_profile.dart';
-import '../widgets/role_drawer.dart';
+import '../widgets/home_widgets.dart';
 
 
 class FeaturePage extends StatelessWidget {
@@ -23,11 +23,11 @@ class FeaturePage extends StatelessWidget {
       (cubit) => cubit.state.profile?.responsibilities ?? Responsibilities.none,
     );
     final item = role == null ? null : navItemFor(role, held, id);
-    if (item == null) return const NotFoundPage();
+    if (role == null || item == null) return const NotFoundPage();
 
     return Scaffold(
       appBar: AppBar(title: Text(item.label)),
-      drawer: const RoleDrawer(),
+      bottomNavigationBar: RoleBottomBar(role: role, current: item.id),
       body: EmptyStateView(
         icon: item.icon,
         title: 'Coming in ${item.comingIn}',

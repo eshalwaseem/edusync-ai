@@ -121,4 +121,42 @@ void main() {
     final courses = navItemFor(UserRole.student, Responsibilities.none, 'courses')!;
     expect(routeOf(UserRole.student, courses), '/student/courses');
   });
+
+  test('the bottom bar matches the designs for each role', () {
+    List<String> labels(UserRole role) =>
+        [for (final tab in tabsFor(role, Responsibilities.none)) tab.label];
+    expect(labels(UserRole.student), ['Home', 'Courses', 'AI Chat', 'Profile']);
+    expect(labels(UserRole.teacher), ['Home', 'Courses', 'Attendance', 'Profile']);
+    expect(
+      labels(UserRole.universityAdmin),
+      ['Overview', 'Users', 'Structure', 'Profile'],
+    );
+  });
+
+  test('every tab is home, profile or an item the role may open', () {
+    for (final role in UserRole.values) {
+      for (final tab in tabsFor(role, Responsibilities.none)) {
+        if (tab.id == homeTabId || tab.id == profileTabId) continue;
+        expect(navItemFor(role, Responsibilities.none, tab.id), isNotNull,
+            reason: '${role.name}: ${tab.id}');
+      }
+    }
+  });
+
+  test('tabs and "More" together hold every item, once', () {
+    for (final role in UserRole.values) {
+      final tabIds = {for (final t in tabsFor(role, Responsibilities.none)) t.id};
+      final more = {for (final i in moreItemsFor(role, Responsibilities.none)) i.id};
+      expect(more.intersection(tabIds), isEmpty);
+      expect({...more, ...tabIds.difference({homeTabId, profileTabId})},
+          ids(role));
+    }
+  });
+
+  test('tabs go to the role home, a feature page or the profile', () {
+    final tabs = tabsFor(UserRole.teacher, Responsibilities.none);
+    expect(tabLocation(UserRole.teacher, tabs[0]), '/teacher');
+    expect(tabLocation(UserRole.teacher, tabs[2]), '/teacher/attendance');
+    expect(tabLocation(UserRole.teacher, tabs[3]), '/profile');
+  });
 }

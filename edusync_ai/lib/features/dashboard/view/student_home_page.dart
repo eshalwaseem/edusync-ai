@@ -24,7 +24,8 @@ class StudentHomePage extends StatelessWidget {
         return cubit;
       },
       child: RoleHomeView(
-        title: 'Student home',
+        role: UserRole.student,
+        portal: 'Student',
         icon: Icons.school_outlined,
         emptyTitle: 'No courses yet',
         emptyMessage: 'Your enrolled courses and recent materials will appear here.',

@@ -54,11 +54,20 @@ void main() {
       find.byKey(const Key('profile_fullName')),
       'Hafsa Hanif Khan',
     );
+    await tester.ensureVisible(find.byKey(const Key('profile_save')));
     await tester.tap(find.byKey(const Key('profile_save')));
     await tester.pumpAndSettle();
 
     expect(sent.single['full_name'], 'Hafsa Hanif Khan');
     expect(find.text('Your profile was saved.'), findsOneWidget);
     expect(profiles.state.profile?.fullName, 'Hafsa Hanif Khan');
+  });
+
+  testWidgets('the bottom bar and Sign out are on the profile', (tester) async {
+    await open(tester);
+
+    expect(find.byKey(const Key('role_bottom_bar')), findsOneWidget);
+    expect(find.text('AI Chat'), findsOneWidget);
+    expect(find.byKey(const Key('profile_sign_out')), findsOneWidget);
   });
 }

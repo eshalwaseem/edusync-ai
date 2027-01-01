@@ -19,7 +19,8 @@ class AdminHomePage extends StatelessWidget {
         return cubit;
       },
       child: const RoleHomeView(
-        title: 'Administrator home',
+        role: UserRole.universityAdmin,
+        portal: 'Admin',
         icon: Icons.account_balance_outlined,
         emptyTitle: 'Nothing to show yet',
         emptyMessage: 'Totals of students, teachers and courses, and an overview of faculties and departments, will appear here.',

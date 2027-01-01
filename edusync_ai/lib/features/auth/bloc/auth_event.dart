@@ -35,6 +35,19 @@ final class AuthPasswordChanged extends AuthEvent {
   const AuthPasswordChanged();
 }
 
+final class AuthNewPasswordSaved extends AuthEvent {
+  const AuthNewPasswordSaved();
+}
+
+final class _AuthResetLinkReceived extends AuthEvent {
+  const _AuthResetLinkReceived(this.link);
+
+  final ResetLink link;
+
+  @override
+  List<Object?> get props => [link];
+}
+
 final class _AuthSessionChanged extends AuthEvent {
   const _AuthSessionChanged(this.hasSession);
 

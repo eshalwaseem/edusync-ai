@@ -33,6 +33,8 @@ class LoginForm extends StatelessWidget {
         context.select<AuthBloc, bool>((auth) => auth.state.isSigningIn);
     final authMessage =
         context.select<AuthBloc, String?>((auth) => auth.state.message);
+    final authNotice =
+        context.select<AuthBloc, String?>((auth) => auth.state.notice);
 
     return AutofillGroup(
       child: Column(
@@ -130,6 +132,14 @@ class LoginForm extends StatelessWidget {
             Text(
               authMessage,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          if (authNotice != null && authMessage == null) ...[
+            const SizedBox(height: 10),
+            Text(
+              authNotice,
+              key: const Key('login_notice'),
+              style: TextStyle(color: Theme.of(context).colorScheme.primary),
             ),
           ],
           const SizedBox(height: 18),

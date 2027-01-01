@@ -8,6 +8,9 @@ String? resolveRedirect(AuthState auth, String location) {
   final atChangePassword = location == Routes.changePassword;
 
   switch (auth.status) {
+    case AuthStatus.resettingPassword:
+      return location == Routes.resetPassword ? null : Routes.resetPassword;
+
     case AuthStatus.unknown:
       return atSplash ? null : Routes.splash;
 

@@ -5,6 +5,7 @@ abstract final class Routes {
   static const login = '/login';
   static const forgotPassword = '/forgot-password';
   static const changePassword = '/change-password';
+  static const resetPassword = '/reset-password';
 
   static const student = '/student';
   static const teacher = '/teacher';

@@ -188,9 +188,9 @@ shown but cannot be edited (AC-AUTH-7); only the display name and the phone numb
 
 | # | Requirement | Steps | Expected | Result |
 |---|---|---|---|---|
-| 27 | FR-013 | My profile → change the display name → **Save** | "Your profile was saved."; back on home the greeting shows the new first name; still there after closing and reopening the app | |
-| 28 | FR-013 | Enter phone `+92 300 1234567` → Save; then clear the phone → Save | Saved, then removed (check the `phone` column in `profiles`) | |
-| 29 | AC-AUTH-7 | Look for a way to change email, role or university | None: they are plain text, not fields | |
-| 30 | AC-AUTH-7 | Phone `12ab`, or an empty name → Save | Message under the field; nothing is saved | |
+| 27 | FR-013 | My profile → change the display name → **Save** | "Your profile was saved."; back on home the greeting shows the new first name; still there after closing and reopening the app |<img width="180" alt="FR-013 SS 3" src="https://github.com/user-attachments/assets/2ce821d3-9348-418d-8734-ec3191cf920e" /> <img width="180" alt="FR-013 SS 4" src="https://github.com/user-attachments/assets/5231a766-c2bd-4cac-a589-e8314632714a" />|
+| 28 | FR-013 | Enter phone `+92 300 1234567` → Save; then clear the phone → Save | Saved, then removed (check the `phone` column in `profiles`) |<img width="180" alt="FR-013 SS 1" src="https://github.com/user-attachments/assets/9f7d8ea4-a9bb-4f00-8ec5-bee13b4fee25" /> <img width="180"  alt="FR-013 SS 2" src="https://github.com/user-attachments/assets/eff4cd9d-5211-4773-9d11-19a5052e64a9" />|
+| 29 | AC-AUTH-7 | Look for a way to change email, role or university | None: they are plain text, not fields |<img width="180" alt="AC-AUTH-07" src="https://github.com/user-attachments/assets/6f6595d1-9099-448b-b5d2-7a5700fc0494" />|
+| 30 | AC-AUTH-7 | Phone `12ab`, or an empty name → Save | Message under the field; nothing is saved |<img width="180" alt="AC-AUTH-07 SS 2" src="https://github.com/user-attachments/assets/8c46795d-af05-4745-9568-d100fe961f87" />|
 
 Take a screenshot of each result for the sprint report.

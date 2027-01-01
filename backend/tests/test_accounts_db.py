@@ -186,3 +186,28 @@ def test_a_session_of_another_user_does_not_count(client):
         _run([("insert into auth.sessions (id, user_id) values ($1, $2)", session, INACTIVE_USER)])
     )
     assert client.get("/api/v1/me", headers=_token(ACTIVE_USER, session)).status_code == 401
+
+
+def test_role_and_status_changes_apply_on_the_next_request(client):
+    token = _token(ACTIVE_USER)
+    assert client.get("/api/v1/me", headers=token).json()["role"] == "student"
+
+    asyncio.run(_run([("update public.profiles set role = 'teacher' where id = $1", ACTIVE_USER)]))
+    assert client.get("/api/v1/me", headers=token).json()["role"] == "teacher"
+
+    asyncio.run(
+        _run([("update public.profiles set status = 'inactive' where id = $1", ACTIVE_USER)])
+    )
+    assert client.get("/api/v1/me", headers=token).status_code == 403
+
+    asyncio.run(
+        _run(
+            [
+                (
+                    "update public.profiles set status = 'active', role = 'student' where id = $1",
+                    ACTIVE_USER,
+                )
+            ]
+        )
+    )
+    assert client.get("/api/v1/me", headers=token).json()["role"] == "student"

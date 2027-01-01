@@ -10,6 +10,8 @@ class ApiClient {
     Dio? dio,
     Future<String?> Function()? refreshToken,
     Future<void> Function()? onSessionRejected,
+    Future<void> Function()? onAccessDenied,
+    void Function()? onForbidden,
   }) : _dio = dio ??
             Dio(
               BaseOptions(
@@ -31,6 +33,13 @@ class ApiClient {
           handler.next(options);
         },
         onError: (error, handler) async {
+
+          switch (_refusal(error)) {
+            case 'access_denied':
+              await onAccessDenied?.call();
+            case 'forbidden':
+              onForbidden?.call();
+          }
           if (refreshToken == null || !_tokenRejected(error)) {
             handler.next(error);
             return;
@@ -74,6 +83,15 @@ class ApiClient {
 
   Future<String?> _refreshOnce(Future<String?> Function() refresh) =>
       _refreshing ??= refresh().whenComplete(() => _refreshing = null);
+
+  static String? _refusal(DioException error) {
+    if (error.response?.statusCode != 403 ||
+        !error.requestOptions.headers.containsKey('Authorization')) {
+      return null;
+    }
+    final data = error.response?.data;
+    return data is Map ? data['code']?.toString() : null;
+  }
 
   static bool _tokenRejected(DioException error) =>
       error.response?.statusCode == 401 &&

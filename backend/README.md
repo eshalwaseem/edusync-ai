@@ -219,6 +219,21 @@ async def list_materials(
 - The platform owner uses the platform scripts, and external guests have no account, so
   they are not columns here.
 
+## Role changes and deactivation apply from the next request (RBAC-06, FR-049)
+
+Role, status and university are read from the database on **every** request
+(`get_signed_in_account`); nothing is cached between requests and the role in the token is
+ignored (FR-012). So with the same, still-valid token:
+
+- a role change gives the new permissions on the next request;
+- a deactivated account or suspended university gets `403 access_denied` on the next request;
+- a reactivated one works again on the next request.
+
+The app reacts (SEC-13): `403 access_denied` signs the user out; `403 forbidden` reloads the
+profile and, if the role changed, moves to the new role's home screen. Tests:
+`tests/test_next_request.py`, `test_role_and_status_changes_apply_on_the_next_request` in
+`tests/test_accounts_db.py` (real database), and the app's `api_client_refusal_test.dart`.
+
 ## Ownership checks (RBAC-03)
 
 For an "Own" cell, `require(...)` lets the user through and the endpoint then checks the

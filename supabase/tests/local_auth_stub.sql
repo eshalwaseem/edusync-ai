@@ -1,10 +1,3 @@
--- Stand-ins for what Supabase provides, so the migrations can run on a plain
--- PostgreSQL (CI and local testing). NEVER run this on a Supabase project:
--- there these already exist.
---
---   roles anon, authenticated, service_role
---   auth.users (only the id column the migrations need)
---   auth.uid(): the signed-in user, read from request.jwt.claim.sub as Supabase does
 
 do $$
 begin
@@ -22,6 +15,11 @@ $$;
 
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key);
+create table if not exists auth.sessions (
+  id         uuid primary key,
+  user_id    uuid not null references auth.users (id) on delete cascade,
+  not_after  timestamptz
+);
 
 create or replace function auth.uid()
 returns uuid

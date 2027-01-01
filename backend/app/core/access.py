@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import Depends
 
 from app.core.errors import ApiError
-from app.core.security import CurrentUser
+from app.core.security import CurrentUser, session_ended
 from app.db.accounts import ACTIVE, AccountRecord, Accounts
 
 logger = logging.getLogger(__name__)
@@ -46,6 +46,11 @@ async def get_signed_in_account(user: CurrentUser, accounts: Accounts) -> Accoun
     Also lets through an account that still has its temporary password. Use it only
     for GET /me and POST /me/password; everything else uses CurrentAccount.
     """
+    if user.session_id is not None and not await accounts.session_is_active(
+        user.user_id, user.session_id
+    ):
+        logger.info("Access refused: session_ended")
+        raise session_ended()
     return check_account(await accounts.get_account(user.user_id))
 
 

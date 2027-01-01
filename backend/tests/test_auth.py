@@ -49,6 +49,10 @@ class FakeAccounts:
     def __init__(self, accounts, assignments=None):
         self._accounts = {a.id: a for a in accounts}
         self._assignments = assignments or {}
+        self.ended_sessions: set[uuid.UUID] = set()
+
+    async def session_is_active(self, user_id, session_id):
+        return session_id not in self.ended_sessions
 
     async def get_assignments(self, user_id, university_id):
         return self._assignments.get(user_id, NO_ASSIGNMENTS)
@@ -57,7 +61,6 @@ class FakeAccounts:
         return self._accounts.get(user_id)
 
     async def complete_password_change(self, user_id, set_password):
-        # Same contract as the SQL repository: the flag clears only if set_password works.
         await set_password()
         account = self._accounts[user_id]
         self._accounts[user_id] = dataclasses.replace(account, must_change_password=False)
@@ -76,7 +79,15 @@ class FakeAccounts:
         return None
 
 
-def make_token(sub, *, secret=SECRET, audience="authenticated", issuer=ISSUER, expires_in=3600):
+def make_token(
+    sub,
+    *,
+    secret=SECRET,
+    audience="authenticated",
+    issuer=ISSUER,
+    expires_in=3600,
+    session_id=None,
+):
     now = int(time.time())
     claims = {
         "sub": str(sub),
@@ -87,6 +98,8 @@ def make_token(sub, *, secret=SECRET, audience="authenticated", issuer=ISSUER, e
         "email": "someone@dsu.edu.pk",
         "role": "authenticated",
     }
+    if session_id is not None:
+        claims["session_id"] = str(session_id)
     return jwt.encode(claims, secret, algorithm="HS256")
 
 
@@ -103,7 +116,6 @@ def client():
     return TestClient(app)
 
 
-# --- AC-AUTH-1: active user of an active university --------------------------------
 
 
 @pytest.mark.parametrize(
@@ -158,7 +170,6 @@ def test_me_accepts_the_right_university_code_in_any_case(client):
     assert response.status_code == 200
 
 
-# --- AC-AUTH-2: refused with one generic answer -------------------------------------
 
 
 def _refusal(client, account_id, **params):
@@ -187,7 +198,6 @@ def test_unknown_university_code_is_refused(client):
     _refusal(client, STUDENT.id, university_code="NOPE")
 
 
-# --- AUTH-04: token verification ---------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -270,7 +280,6 @@ def test_protected_endpoints_answer_503_when_supabase_is_not_configured():
     assert response.json()["code"] == "service_unavailable"
 
 
-# --- AUTH-03: university lookup ------------------------------------------------------
 
 
 @pytest.mark.parametrize(

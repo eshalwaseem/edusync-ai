@@ -107,7 +107,10 @@ Every protected endpoint takes `account: CurrentAccount` (`app/core/access.py`).
 request it:
 
 1. checks the Supabase access token's signature, expiry, audience and issuer (AUTH-04,
-   `app/core/security.py`);
+   `app/core/security.py`), and that its session still exists in `auth.sessions`: after
+   logout the old token is refused with `401 unauthenticated` at once, not only when it
+   expires (AUTH-14, FR-010, SEC-13). Tokens without a `session_id` skip this check;
+   Supabase puts one in every user token;
 2. loads the account from the database and refuses an inactive account, a suspended
    university or a missing profile with the same `403 access_denied` (AUTH-07, FR-005,
    FR-011). A suspension or deactivation therefore applies from the user's next request.

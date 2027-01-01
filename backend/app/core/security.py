@@ -25,6 +25,7 @@ class AuthenticatedUser:
 
     user_id: uuid.UUID
     email: str | None
+    session_id: uuid.UUID | None = None
 
 
 class TokenVerifier:
@@ -103,7 +104,23 @@ class TokenVerifier:
             raise _unauthenticated() from None
 
         email = claims.get("email")
-        return AuthenticatedUser(user_id=user_id, email=email if isinstance(email, str) else None)
+        return AuthenticatedUser(
+            user_id=user_id,
+            email=email if isinstance(email, str) else None,
+            session_id=_session_id(claims.get("session_id")),
+        )
+
+
+def _session_id(value: Any) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(str(value)) if value else None
+    except ValueError:
+        return None
+
+
+def session_ended() -> ApiError:
+    """The token is valid but its session was ended (logout or revoked)."""
+    return _unauthenticated()
 
 
 def _unauthenticated() -> ApiError:

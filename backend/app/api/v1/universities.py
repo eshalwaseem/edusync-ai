@@ -4,6 +4,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from app.core.errors import ApiError
+from app.core.validation import SingleLine
 from app.db.accounts import Accounts, candidate_domains
 
 router = APIRouter(tags=["Universities"])
@@ -32,7 +33,7 @@ def _not_found() -> ApiError:
 async def lookup_university(
     accounts: Accounts,
     code: Annotated[
-        str | None,
+        SingleLine | None,
         Query(max_length=32, description="University code typed by the user."),
     ] = None,
     email: Annotated[

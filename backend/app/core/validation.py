@@ -32,6 +32,8 @@ def _trim_upper(value: object) -> object:
     return value.strip().upper() if isinstance(value, str) else value
 
 
+SingleLine = Annotated[str, AfterValidator(_single_line)]
+
 EmailAddress = Annotated[
     str,
     StringConstraints(
@@ -39,6 +41,7 @@ EmailAddress = Annotated[
         max_length=254,
         pattern=r"^[^@\s]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$",
     ),
+    AfterValidator(_single_line),
     AfterValidator(_lower),
 ]
 

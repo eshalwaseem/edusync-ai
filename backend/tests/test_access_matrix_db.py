@@ -329,3 +329,54 @@ def test_the_answer_follows_table_4(world, results, method, path, caller):
         (response.status_code, code) == want,
     )
     assert (response.status_code, code) == want
+
+
+def _protected():
+    return [key for key, endpoint in ENDPOINTS.items() if endpoint.rule != PUBLIC]
+
+
+@needs_db
+def test_deactivation_stops_every_endpoint_from_the_next_request(world):
+    user = world.users["admin"]
+    for method, path in _protected():
+        response = world.call(method, path, "admin")
+        assert response.status_code == ENDPOINTS[method, path].success, (method, path)
+    try:
+        sql("update public.profiles set status = 'inactive' where id = $1", user)
+        for method, path in _protected():
+            response = world.call(method, path, "admin")
+            assert response.status_code == 403, (method, path)
+            assert response.json()["code"] == "access_denied"
+    finally:
+        sql("update public.profiles set status = 'active' where id = $1", user)
+    assert world.call("GET", "/api/v1/dashboard", "admin").status_code == 200
+
+
+@needs_db
+def test_a_role_change_moves_a_user_to_the_new_row_from_the_next_request(world):
+    user, path = world.users["teacher"], "/api/v1/university/sign-in-policy"
+    headers = world.headers("teacher")  # one token for all requests
+    body = {"max_failed_attempts": 8, "lock_minutes": 33}
+    saved = (
+        "select max_failed_attempts from public.university_sign_in_policies "
+        "where university_id = (select university_id from public.profiles where id = $1)"
+    )
+
+    def put(attempts):
+        return world.client.put(
+            path, json=body | {"max_failed_attempts": attempts}, headers=headers
+        ).status_code
+
+    try:
+        assert put(8) == 403
+        sql("update public.profiles set role = 'university_admin' where id = $1", user)
+        assert put(8) == 200
+        dashboard = world.client.get("/api/v1/dashboard", headers=headers).json()
+        assert dashboard["role"] == "university_admin"
+
+        sql("update public.profiles set role = 'student' where id = $1", user)
+        assert put(9) == 403
+        assert world.client.get("/api/v1/dashboard", headers=headers).json()["role"] == "student"
+        assert sql(saved, user)[0][0] == 8  # the refused change was not written
+    finally:
+        sql("update public.profiles set role = 'teacher' where id = $1", user)

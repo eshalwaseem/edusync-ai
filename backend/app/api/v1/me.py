@@ -112,7 +112,6 @@ def _me_response(account: AccountRecord, assignments: Assignments) -> MeResponse
     )
 
 
-
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 _PHONE = re.compile(r"^\+?[0-9][0-9 ()\-]*$")

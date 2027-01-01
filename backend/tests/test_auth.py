@@ -116,8 +116,6 @@ def client():
     return TestClient(app)
 
 
-
-
 @pytest.mark.parametrize(
     ("account", "role"),
     [(STUDENT, "student"), (TEACHER, "teacher"), (ADMIN, "university_admin")],
@@ -170,8 +168,6 @@ def test_me_accepts_the_right_university_code_in_any_case(client):
     assert response.status_code == 200
 
 
-
-
 def _refusal(client, account_id, **params):
     response = client.get("/api/v1/me", params=params, headers=auth(make_token(account_id)))
     assert response.status_code == 403
@@ -196,8 +192,6 @@ def test_every_refusal_looks_the_same_and_reveals_nothing(client):
 
 def test_unknown_university_code_is_refused(client):
     _refusal(client, STUDENT.id, university_code="NOPE")
-
-
 
 
 @pytest.mark.parametrize(
@@ -278,8 +272,6 @@ def test_protected_endpoints_answer_503_when_supabase_is_not_configured():
 
     assert response.status_code == 503
     assert response.json()["code"] == "service_unavailable"
-
-
 
 
 @pytest.mark.parametrize(

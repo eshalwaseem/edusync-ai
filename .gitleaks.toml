@@ -29,6 +29,9 @@ path = '''(?:^|/)(?:\.env(?:\.[\w-]+)?|env/\w+\.json)$'''
   paths = ['''(?:^|/)\.env\.example$''']
 
 [[allowlists]]
-description = "Made-up JWT secret used by the backend tests"
+description = "Made-up JWT secrets used by the backend tests"
 regexTarget = "secret"
-regexes = ['''^test-jwt-secret-that-is-long-enough-for-hs256$''']
+regexes = [
+  '''^test-jwt-secret-that-is-long-enough-for-hs256$''',
+  '''^university-sign-in-test-secret-at-least-32$''',
+]

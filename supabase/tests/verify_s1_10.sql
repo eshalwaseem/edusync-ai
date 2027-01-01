@@ -1,6 +1,3 @@
--- S1-10 checks. Run in the Supabase SQL Editor after the migration and seed.
--- Every row should say PASS.
-
 select 'tables exist' as check_name,
        case when to_regclass('public.universities') is not null
              and to_regclass('public.profiles') is not null

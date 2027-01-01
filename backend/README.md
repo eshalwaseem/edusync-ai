@@ -136,6 +136,35 @@ staff; administrators: none). The assignments are read in
 (UNI-18 department heads, UNI-20 Events Supervisor, societies, EVT-01 event staff).
 Until then every list is empty and `events_supervisor` is `false`.
 
+## Reading and writing university data (TEN-04)
+
+Every endpoint that reads or writes university data takes `db: TenantDb`
+(`app/core/tenant.py`):
+
+```python
+@router.get("/courses")
+async def list_courses(db: TenantDb):
+    rows = await db.execute(
+        text("select id, title from public.courses where university_id = :university_id")
+    )
+```
+
+- The university always comes from the signed-in user's profile (`CurrentAccount`), never
+  from the request. `:university_id` is filled in with it; asking for another university's
+  id answers `404 not_found`.
+- The queries run as the signed-in user (`set local role authenticated` plus Supabase's
+  `request.jwt.claims`), so Postgres row-level security filters every query by university,
+  even one that forgets its `where`. A new table needs RLS policies (the TEN-01 checker
+  already requires RLS to be on) and `grant select ... to authenticated`.
+- Before reading or changing one record, compare its university:
+  `db.tenant.ensure_same_university(row.university_id)` answers `404 not_found` for another
+  university's record, so its existence is not revealed (SEC-03).
+- `TenantDb` has no `commit`: the request's transaction commits when the endpoint succeeds
+  and rolls back when it fails.
+- `tests/test_tenant.py` fails if an `/api/v1` route reads the database as its owner
+  (bypassing row-level security) without a reason listed in `OWNER_ACCESS`.
+- On a new Supabase project, run `supabase/tests/verify_ten_04.sql`: every row must say PASS.
+
 ## Add a university (platform owner, TEN-02)
 
 Creates a university and its first University Administrator (FR-015). No new deployment,

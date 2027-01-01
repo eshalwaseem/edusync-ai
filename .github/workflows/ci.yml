@@ -89,6 +89,7 @@ jobs:
       PGPASSWORD: postgres
       PGDATABASE: postgres
       TEST_SUPABASE_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
         with:
@@ -117,11 +118,13 @@ jobs:
       - name: Tenant isolation test (database)
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_ten_01.sql
 
-      - name: Tenant isolation and provisioning tests (API)
+      - name: Database tests (API)
         working-directory: backend
         run: |
           pip install -r requirements.txt pytest httpx
-          pytest tests/test_tenant_isolation_db.py tests/test_provisioning_db.py -v
+          pytest -v tests/test_tenant_isolation_db.py tests/test_provisioning_db.py \
+            tests/test_tenant_db.py tests/test_roles_db.py tests/test_accounts_db.py \
+            tests/test_lockout_db.py
 
   flutter:
     name: Flutter (Analyze & Test)

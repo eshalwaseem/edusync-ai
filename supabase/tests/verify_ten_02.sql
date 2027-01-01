@@ -1,6 +1,3 @@
--- TEN-02 checks. Run in the Supabase SQL Editor after the migrations and seed.
--- Every row should say PASS. Read-only: creates nothing.
-
 select 'universities.country is required' as check_name,
        case when attnotnull then 'PASS' else 'FAIL' end as result
 from pg_attribute

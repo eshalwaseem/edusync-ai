@@ -95,6 +95,33 @@ supabase db push                            # runs new files in migrations/
 Then run `seed.sql` and `tests/verify_s1_10.sql` in the SQL Editor.
 (`supabase db push` does not run the seed on a hosted project.)
 
+## Auth settings for password reset (AUTH-11, ODT-03)
+
+These live only in the Supabase dashboard, so they are listed here. Do them in the dev
+project now and in every new project (staging, production). Take a screenshot of each page
+as evidence.
+
+| # | Where (Supabase dashboard) | Setting |
+|---|---|---|
+| 1 | Authentication → URL Configuration → **Redirect URLs** | Add `edusyncai://reset-password`. No wildcards. Leave Site URL as it is. |
+| 2 | Authentication → Emails → **Reset Password** | Subject `Reset your eduSync AI password`; message body = `supabase/templates/reset_password.html` (paste all of it). |
+| 3 | Authentication → Sign In / Providers → Email | **Email OTP Expiration** `900` seconds (the link works 15 minutes). |
+| 4 | Same page | **Minimum password length** `8`; **Password requirements** *Lowercase, uppercase letters, digits and symbols* (same rule as the app and backend). |
+
+Supabase may name or place these slightly differently; the setting is the same.
+
+**Decision (ODT-03).** One app and one Supabase project serve every university, so one
+redirect URL and one shared template cover them all (Supabase has one set of templates per
+project). Web subdomains are added to the Redirect URLs only if the web app is approved.
+
+**Email delivery.** Supabase's built-in email reaches only members of the Supabase
+organisation, about 2 emails per hour. Real users need a custom SMTP provider (OD-10), set in
+Authentication → Emails → SMTP Settings.
+
+**Check it works** (manual checks 17–20 in `docs/sign-in-checks.md`): request a reset in the
+app, copy the link from the email and open it on the Simulator with
+`xcrun simctl openurl booted "<link>"`. The app shows "Choose a new password".
+
 ## 3. Rules for new migrations
 
 - Never edit, rename or delete a migration that is on `main`. Add a new file:

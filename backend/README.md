@@ -160,6 +160,20 @@ A password reset by email goes to Supabase directly, so set the same rule there:
 
 Temporary passwords made by `provision_university` already follow the rule.
 
+## Status codes: 401, 403, 404 (RBAC-05, FR-048)
+
+| Status | `code` | When | Example |
+|---|---|---|---|
+| 401 | `unauthenticated` | Nobody is proven signed in: token missing, malformed, expired, forged, or its session ended (logout) | "Please sign in again." The app refreshes once, then shows login (AUTH-13) |
+| 403 | `access_denied` | Signed in, but the account is refused: no profile, deactivated, university suspended, wrong university code | Applies from the next request (AC-RBAC-4) |
+| 403 | `password_change_required` | Temporary password not changed yet | Only `GET /me`, `POST /me/password` work |
+| 403 | `forbidden` | The role may not do this (permission matrix, RBAC-02) or the record is not the user's own in the same university (RBAC-03) | Student calling an administrator endpoint |
+| 404 | `not_found` | Does not exist *for this user*: unknown route, unknown or suspended university at lookup, or a record of another university | Another university's record gets exactly the same answer as a missing one, so its existence is not revealed (SEC-03) |
+
+Checks run in that order: 401 first, then account and role (403), then the record (404).
+All 401s look the same and never say which check failed. `tests/test_status_codes.py` tests
+every row.
+
 ## Roles and responsibilities (RBAC-01)
 
 Every account has exactly one role: `student`, `teacher` or `university_admin`

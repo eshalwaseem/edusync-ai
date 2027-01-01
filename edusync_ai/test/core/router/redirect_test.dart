@@ -79,6 +79,25 @@ void main() {
       expect(resolveRedirect(s, '${Routes.student}/courses/42'), isNull);
     });
 
+    test('every signed-in role may open its own profile (AUTH-15)', () {
+      for (final role in UserRole.values) {
+        final s = AuthState.authenticated(role: role);
+        expect(resolveRedirect(s, Routes.profile), isNull, reason: '$role');
+      }
+    });
+
+    test('the profile needs sign-in and a changed temporary password', () {
+      expect(
+        resolveRedirect(const AuthState.unauthenticated(), Routes.profile),
+        Routes.login,
+      );
+      const newcomer = AuthState.authenticated(
+        role: UserRole.teacher,
+        mustChangePassword: true,
+      );
+      expect(resolveRedirect(newcomer, Routes.profile), Routes.changePassword);
+    });
+
     test('must-change-password allows only the change screen (FR-006)', () {
       const s = AuthState.authenticated(
         role: UserRole.teacher,

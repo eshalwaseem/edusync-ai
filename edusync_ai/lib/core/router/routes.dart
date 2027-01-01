@@ -11,6 +11,8 @@ abstract final class Routes {
   static const teacher = '/teacher';
   static const admin = '/admin';
 
+  static const profile = '/profile';
+
   static const publicRoutes = {login, forgotPassword};
 
   static String homeFor(UserRole role) => switch (role) {
@@ -21,6 +23,8 @@ abstract final class Routes {
 
   static bool isAllowedFor(UserRole role, String location) {
     final home = homeFor(role);
-    return location == home || location.startsWith('$home/');
+    return location == home ||
+        location.startsWith('$home/') ||
+        location == profile;
   }
 }

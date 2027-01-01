@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_spacing.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../../core/router/routes.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../profile/cubit/profile_cubit.dart';
 import '../cubit/dashboard_cubit.dart';
@@ -32,6 +34,12 @@ class RoleHomeView extends StatelessWidget {
       appBar: AppBar(
         title: Text(firstName.isEmpty ? title : 'Hi, $firstName'),
         actions: [
+          IconButton(
+            key: const Key('home_profile'),
+            tooltip: 'My profile',
+            icon: const Icon(Icons.person_outline),
+            onPressed: () => context.push(Routes.profile),
+          ),
           const ThemeMenuButton(),
           IconButton(
             tooltip: 'Sign out',

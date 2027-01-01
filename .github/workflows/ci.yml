@@ -138,7 +138,7 @@ jobs:
       - name: Isolation, schema and negative validation tests (QA-01 to QA-03)
         working-directory: backend
         run: |
-          pytest -v tests/test_cross_university_db.py
+          pytest -v tests/test_cross_university_db.py tests/test_tenant_schema_db.py
 
   flutter:
     name: Flutter (Analyze & Test)

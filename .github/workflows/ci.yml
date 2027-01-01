@@ -135,6 +135,11 @@ jobs:
           ACCESS_REPORT="$GITHUB_STEP_SUMMARY" \
             pytest -v tests/test_access_matrix_db.py tests/test_rls_db.py
 
+      - name: Isolation, schema and negative validation tests (QA-01 to QA-03)
+        working-directory: backend
+        run: |
+          pytest -v tests/test_cross_university_db.py
+
   flutter:
     name: Flutter (Analyze & Test)
     runs-on: ubuntu-latest

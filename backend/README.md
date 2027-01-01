@@ -165,6 +165,22 @@ async def list_materials(
 - The platform owner uses the platform scripts, and external guests have no account, so
   they are not columns here.
 
+## Ownership checks (RBAC-03)
+
+For an "Own" cell, `require(...)` lets the user through and the endpoint then checks the
+record is theirs with `app/rbac/ownership.py` (FR-046). Each answers `403 forbidden` when it
+is not; an administrator's "Yes" cell skips the check.
+
+| Check | Rule | Source |
+|---|---|---|
+| `ensure_course_access(permission, db, course_id)` | teacher: assigned course; student: enrolled course | `course_teachers`, `enrollments` (CRS-01) |
+| `ensure_event_organizer(permission, society_id=..., department_id=...)` | society president or organizer of that society, or head of that department | assignments (RBAC-01) |
+| `ensure_event_staff(permission, event_id)` | event staff of that event | assignments (RBAC-01) |
+
+Another university's record never gets this far: `TenantDb` and row-level security hide it
+(`404`). `tests/test_ownership_db.py` runs once CRS-01 adds the course tables and fails if
+their columns differ from `course_id`, `teacher_id`, `student_id`, `university_id`.
+
 ## Reading and writing university data (TEN-04)
 
 Every endpoint that reads or writes university data takes `db: TenantDb`

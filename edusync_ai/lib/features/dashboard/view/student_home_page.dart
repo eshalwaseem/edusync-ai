@@ -5,6 +5,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../auth/models/user_role.dart';
 import '../cubit/dashboard_cubit.dart';
+import '../data/dashboard_repository.dart';
+import '../models/dashboard_data.dart';
 import '../widgets/widgets.dart';
 
 class StudentHomePage extends StatelessWidget {
@@ -13,16 +15,22 @@ class StudentHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) {
-        final cubit = DashboardCubit(role: UserRole.student);
+      create: (context) {
+        final cubit = DashboardCubit(
+          role: UserRole.student,
+          loader: context.read<DashboardRepository>().load,
+        );
         unawaited(cubit.load());
         return cubit;
       },
-      child: const RoleHomeView(
+      child: RoleHomeView(
         title: 'Student home',
         icon: Icons.school_outlined,
         emptyTitle: 'No courses yet',
         emptyMessage: 'Your enrolled courses and recent materials will appear here.',
+        readyBuilder: (context, data) => data is StudentDashboardData
+            ? StudentDashboardView(data: data)
+            : ListView(),
       ),
     );
   }

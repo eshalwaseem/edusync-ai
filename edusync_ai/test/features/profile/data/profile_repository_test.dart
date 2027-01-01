@@ -46,4 +46,27 @@ void main() {
       expect(repository.cached, isNull);
     });
   });
+
+  test('reads the responsibilities from /me (RBAC-07)', () async {
+    final repository = ProfileRepository(
+      load: (_) async => {
+        ...meJson(role: 'teacher'),
+        'responsibilities': {
+          'department_head_of': [
+            {'id': 'd1', 'code': 'SE', 'name': 'Software Engineering'},
+          ],
+          'events_supervisor': true,
+          'societies': <Object>[],
+          'event_staff_for': [
+            {'id': 'e1', 'title': 'Tech Week'},
+          ],
+        },
+      },
+    );
+    final held = (await repository.fetchMe()).responsibilities;
+    expect(held.departmentHeadOf, ['Software Engineering']);
+    expect(held.eventsSupervisor, isTrue);
+    expect(held.isEventStaff, isTrue);
+    expect(held.leadsASociety, isFalse);
+  });
 }

@@ -16,6 +16,12 @@ import 'not_found_page.dart';
 import 'redirect.dart';
 import 'routes.dart';
 
+final _featureRoute = GoRoute(
+  path: ':feature',
+  builder: (context, state) =>
+      FeaturePage(id: state.pathParameters['feature'] ?? ''),
+);
+
 class AppRouter {
   AppRouter(AuthBloc auth) : _refresh = _StreamListenable(auth.stream) {
     router = GoRouter(
@@ -54,14 +60,17 @@ class AppRouter {
         GoRoute(
           path: Routes.student,
           builder: (context, state) => const StudentHomePage(),
+          routes: [_featureRoute],
         ),
         GoRoute(
           path: Routes.teacher,
           builder: (context, state) => const TeacherHomePage(),
+          routes: [_featureRoute],
         ),
         GoRoute(
           path: Routes.admin,
           builder: (context, state) => const AdminHomePage(),
+          routes: [_featureRoute],
         ),
         GoRoute(
           path: Routes.profile,

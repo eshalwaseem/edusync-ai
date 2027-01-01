@@ -74,7 +74,6 @@ SETUP = [
     ),
 ]
 
-# Matches on the test codes and domain, so rows left by an interrupted run are removed too.
 TEARDOWN = [
     (
         "delete from auth.users where id in "
@@ -100,7 +99,7 @@ def client():
     asyncio.run(_run(TEARDOWN))
 
 
-def _token(user_id):
+def _token(user_id, session_id=None):
     now = int(time.time())
     claims = {
         "sub": str(user_id),
@@ -108,6 +107,8 @@ def _token(user_id):
         "iss": f"{SUPABASE_URL}/auth/v1",
         "exp": now + 600,
     }
+    if session_id is not None:
+        claims["session_id"] = str(session_id)
     return {"Authorization": "Bearer " + jwt.encode(claims, SECRET, algorithm="HS256")}
 
 
@@ -147,3 +148,41 @@ def test_lookup_from_database(client):
     assert by_code.json() == {"code": "ZTA", "name": "CI University A"}
     assert by_email.json() == {"code": "ZTA", "name": "CI University A"}
     assert suspended.status_code == 404
+
+
+def test_token_stops_working_when_its_session_is_deleted(client):
+    session = uuid.uuid4()
+    asyncio.run(
+        _run([("insert into auth.sessions (id, user_id) values ($1, $2)", session, ACTIVE_USER)])
+    )
+    assert client.get("/api/v1/me", headers=_token(ACTIVE_USER, session)).status_code == 200
+
+    asyncio.run(_run([("delete from auth.sessions where id = $1", session)]))
+    response = client.get("/api/v1/me", headers=_token(ACTIVE_USER, session))
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthenticated"
+
+
+def test_a_session_past_its_end_time_is_refused(client):
+    session = uuid.uuid4()
+    asyncio.run(
+        _run(
+            [
+                (
+                    "insert into auth.sessions (id, user_id, not_after) "
+                    "values ($1, $2, now() - interval '1 minute')",
+                    session,
+                    ACTIVE_USER,
+                )
+            ]
+        )
+    )
+    assert client.get("/api/v1/me", headers=_token(ACTIVE_USER, session)).status_code == 401
+
+
+def test_a_session_of_another_user_does_not_count(client):
+    session = uuid.uuid4()
+    asyncio.run(
+        _run([("insert into auth.sessions (id, user_id) values ($1, $2)", session, INACTIVE_USER)])
+    )
+    assert client.get("/api/v1/me", headers=_token(ACTIVE_USER, session)).status_code == 401

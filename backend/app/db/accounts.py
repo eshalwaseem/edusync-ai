@@ -50,10 +50,25 @@ class AccountRepository(Protocol):
         self, user_id: uuid.UUID, set_password: Callable[[], Awaitable[None]]
     ) -> None: ...
 
+    async def session_is_active(self, user_id: uuid.UUID, session_id: uuid.UUID) -> bool: ...
+
 
 class SqlAccountRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def session_is_active(self, user_id: uuid.UUID, session_id: uuid.UUID) -> bool:
+        """True while the Supabase session exists and has not passed not_after."""
+        return bool(
+            await self._session.scalar(
+                text(
+                    "select exists (select 1 from auth.sessions "
+                    "where id = :session_id and user_id = :user_id "
+                    "and (not_after is null or not_after > now()))"
+                ),
+                {"session_id": session_id, "user_id": user_id},
+            )
+        )
 
     async def get_account(self, user_id: uuid.UUID) -> AccountRecord | None:
         row = (
@@ -113,7 +128,6 @@ class SqlAccountRepository:
     async def find_active_university_by_domains(
         self, domains: list[str]
     ) -> UniversityRecord | None:
-        # Any allowed domain (TEN-02); the longest (most specific) one wins.
         statement = text(
             "select u.id, u.code, u.name, u.status from public.universities u "
             "join public.university_domains d on d.university_id = u.id "

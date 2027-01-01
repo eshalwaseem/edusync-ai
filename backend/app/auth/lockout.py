@@ -16,13 +16,16 @@ from app.db.database import get_session
 class LockoutPolicy:
     max_failures: int
     lock: dt.timedelta
-    # Failures older than this are forgotten. Same length as the lock.
     window: dt.timedelta
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "LockoutPolicy":
-        minutes = dt.timedelta(minutes=settings.sign_in_lock_minutes)
-        return cls(max_failures=settings.sign_in_max_failures, lock=minutes, window=minutes)
+        return cls.of(settings.sign_in_max_failures, settings.sign_in_lock_minutes)
+
+    @classmethod
+    def of(cls, max_failures: int, lock_minutes: int) -> "LockoutPolicy":
+        minutes = dt.timedelta(minutes=lock_minutes)
+        return cls(max_failures=max_failures, lock=minutes, window=minutes)
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,23 @@ class LockoutStore(Protocol):
 
     async def user_id_for(self, email: str) -> uuid.UUID | None: ...
 
+    async def policy_for(self, email: str, default: LockoutPolicy) -> LockoutPolicy:
+        """The limits of the email's university, or `default` when it has none."""
+        ...
+
+
+_POLICY_FOR_EMAIL = text(
+    """
+    select s.max_failed_attempts, s.lock_minutes
+    from public.university_sign_in_policies s
+    where s.university_id = coalesce(
+      (select p.university_id from public.profiles p where p.email = :email),
+      (select d.university_id from public.university_domains d
+       where d.domain = split_part(:email, '@', 2))
+    )
+    """
+)
+
 
 class SqlLockoutStore:
     def __init__(self, session: AsyncSession) -> None:
@@ -91,7 +111,6 @@ class SqlLockoutStore:
     async def record_failure(
         self, email: str, now: dt.datetime, policy: LockoutPolicy
     ) -> FailureRecord:
-        # One statement, so two failures at the same moment are both counted.
         now_sql = "cast(:now as timestamptz)"
         lock_sql = "cast(:lock as interval)"
         stale = (
@@ -142,6 +161,10 @@ class SqlLockoutStore:
         return await self._session.scalar(
             text("select id from public.profiles where email = :email"), {"email": email}
         )
+
+    async def policy_for(self, email: str, default: LockoutPolicy) -> LockoutPolicy:
+        row = (await self._session.execute(_POLICY_FOR_EMAIL, {"email": email})).first()
+        return LockoutPolicy.of(row[0], row[1]) if row else default
 
 
 def get_lockout_store(session: Annotated[AsyncSession, Depends(get_session)]) -> LockoutStore:

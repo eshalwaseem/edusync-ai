@@ -5,6 +5,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../shared/models/form_status.dart';
 import '../../auth/bloc/auth_bloc.dart';
 import '../../auth/widgets/widgets.dart';
+import '../../auth/utils/auth_validators.dart';
 import '../cubit/change_password_cubit.dart';
 
 class ChangePasswordView extends StatelessWidget {
@@ -57,7 +58,8 @@ class ChangePasswordView extends StatelessWidget {
               PasswordField(
                 key: const Key('change_newPassword'),
                 label: 'New password',
-                helper: 'At least 8 characters, different from the temporary one.',
+                helper: '${AuthValidators.passwordHint} '
+                    'Not the temporary one.',
                 onChanged: cubit.newPasswordChanged,
                 errorText: state.newPasswordError,
                 autofillHints: const [AutofillHints.newPassword],

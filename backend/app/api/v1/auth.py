@@ -10,7 +10,6 @@ from app.core.validation import EmailAddress
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
-# Passwords are passed on exactly as typed: no trimming, only a length cap.
 SignInPassword = Annotated[str, StringConstraints(min_length=1, max_length=72)]
 
 
@@ -35,7 +34,8 @@ class SessionResponse(BaseModel):
     responses={
         401: {"description": "Wrong email or password (invalid_credentials)"},
         429: {
-            "description": "Account locked after 3 failed attempts (account_locked), "
+            "description": "Account locked after the university's limit of failed attempts "
+            "(default 3; account_locked), "
             "or too many attempts from this device (rate_limited). See Retry-After."
         },
     },

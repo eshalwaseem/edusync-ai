@@ -7,7 +7,6 @@ from app.main import create_app
 
 @pytest.fixture
 def settings() -> Settings:
-    # _env_file=None: tests never read a developer's local .env file.
     return Settings(_env_file=None, app_env="development")
 
 

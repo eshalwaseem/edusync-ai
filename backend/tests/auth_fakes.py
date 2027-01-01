@@ -27,7 +27,7 @@ class FakeSupabaseAuth:
         self.bans: list[tuple[uuid.UUID, int]] = []
         self.password_sets: list[tuple[uuid.UUID, str]] = []
         self.banned: set[uuid.UUID] = set()
-        self.reject_new_password: str | None = None  # "weak_password" / "same_password"
+        self.reject_new_password: str | None = None
 
     async def sign_in(self, email: str, password: str) -> Session:
         self.sign_in_calls.append((email, password))
@@ -56,9 +56,14 @@ class FakeSupabaseAuth:
 
 
 class MemoryLockoutStore:
-    def __init__(self, user_ids: dict[str, uuid.UUID] | None = None) -> None:
+    def __init__(
+        self,
+        user_ids: dict[str, uuid.UUID] | None = None,
+        policies: dict[str, LockoutPolicy] | None = None,
+    ) -> None:
         self.records: dict[str, FailureRecord] = {}
         self.user_ids = dict(user_ids or {})
+        self.policies = dict(policies or {})
 
     async def get(self, email: str) -> FailureRecord | None:
         return self.records.get(email)
@@ -75,3 +80,6 @@ class MemoryLockoutStore:
 
     async def user_id_for(self, email: str) -> uuid.UUID | None:
         return self.user_ids.get(email)
+
+    async def policy_for(self, email: str, default: LockoutPolicy) -> LockoutPolicy:
+        return self.policies.get(email.rsplit("@", 1)[-1], default)

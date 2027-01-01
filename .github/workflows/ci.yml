@@ -124,7 +124,7 @@ jobs:
           pip install -r requirements.txt pytest httpx
           pytest -v tests/test_tenant_isolation_db.py tests/test_provisioning_db.py \
             tests/test_tenant_db.py tests/test_roles_db.py tests/test_accounts_db.py \
-            tests/test_lockout_db.py tests/test_ownership_db.py
+            tests/test_lockout_db.py tests/test_ownership_db.py tests/test_sign_in_policy_db.py
 
   flutter:
     name: Flutter (Analyze & Test)

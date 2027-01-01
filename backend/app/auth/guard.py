@@ -42,6 +42,7 @@ async def check_password(
     """The Supabase session for a correct password, or a 401 / 429 ApiError."""
     now = now or utc_now()
     email = normalise_email(email)
+    policy = await store.policy_for(email, policy)
 
     record = await store.get(email)
     if record is not None and (seconds := record.seconds_locked(now)):
@@ -60,7 +61,6 @@ async def check_password(
             await auth.ban(user_id, math.ceil(policy.lock.total_seconds() / 60))
         raise account_locked(seconds) from None
     except LoginBanned:
-        # Banned in Supabase but not locked here (e.g. the lock was cleared by hand).
         raise account_locked(math.ceil(policy.lock.total_seconds())) from None
 
     if record is not None:

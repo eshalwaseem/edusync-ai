@@ -45,6 +45,13 @@ class FakeAuthGateway implements AuthGateway {
     _changes.add(false);
   }
 
+  /// Simulates Supabase failing to refresh the token: the session ends
+  /// without the app asking for it.
+  void endSession() {
+    _hasSession = false;
+    _changes.add(false);
+  }
+
   @override
   Stream<ResetLink> get resetLinks => _resetLinks.stream;
 

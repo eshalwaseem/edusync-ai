@@ -5,6 +5,7 @@ import '../../app.dart';
 import '../../features/auth/data/auth_gateway.dart';
 import '../device/device_id.dart';
 import '../network/api_client.dart';
+import '../storage/secure_session_storage.dart';
 import 'config_error_app.dart';
 import 'env.dart';
 
@@ -20,10 +21,16 @@ Future<void> bootstrap() async {
   await Supabase.initialize(
     url: AppEnv.supabaseUrl,
     publishableKey: AppEnv.supabaseAnonKey,
+    // AUTH-12: the session survives restarts in secure storage and the
+    // access token is refreshed automatically.
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SecureSessionStorage(
+        persistSessionKey: SecureSessionStorage.keyFor(AppEnv.supabaseUrl),
+      ),
+    ),
   );
 
   final deviceId = await DeviceId.load();
-  // Sign-in goes through the backend (AUTH-08); no token exists yet.
   final signInApi = ApiClient(
     baseUrl: AppEnv.apiV1,
     tokenProvider: () async => null,

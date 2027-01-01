@@ -4,11 +4,12 @@ import uuid
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
 
 from app.core.access import refuse
 from app.core.tenant import TenantDb
+from app.core.validation import PersonName
 from app.db.accounts import AccountRecord
 from app.rbac.permissions import Capability, Permission, require
 from app.rbac.roles import Assignments, Role, SocietyRole, derive_responsibilities
@@ -112,8 +113,6 @@ def _me_response(account: AccountRecord, assignments: Assignments) -> MeResponse
     )
 
 
-DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-
 _PHONE = re.compile(r"^\+?[0-9][0-9 ()\-]*$")
 
 
@@ -122,7 +121,7 @@ class ProfileUpdate(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    full_name: DisplayName | None = None
+    full_name: PersonName | None = None
     phone: str | None = Field(default=None, max_length=25)
 
     @field_validator("phone")

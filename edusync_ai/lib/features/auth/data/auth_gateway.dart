@@ -76,7 +76,6 @@ class SupabaseAuthGateway implements AuthGateway {
       .where((state) => state.event != AuthChangeEvent.passwordRecovery)
       .map((state) => state.session != null)
       .distinct()
-      // Errors from links are reported on [resetLinks].
       .handleError((Object _) {});
 
   @override
@@ -142,8 +141,21 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<String?> accessToken() async =>
-      _client.auth.currentSession?.accessToken;
+  Future<String?> accessToken() async {
+    final session = _client.auth.currentSession;
+    if (session == null || !session.isExpired) return session?.accessToken;
+
+    try {
+      final refreshed = await _client.auth.refreshSession();
+      return refreshed.session?.accessToken;
+    } on AuthRetryableFetchException {
+      return session.accessToken;
+    } on AuthException {
+      return null;
+    } on Object {
+      return session.accessToken;
+    }
+  }
 
   @override
   Future<void> signInWithPassword({
@@ -170,5 +182,11 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() async {
+    try {
+      await _client.auth.signOut();
+    } on Object {
+      return;
+    }
+  }
 }

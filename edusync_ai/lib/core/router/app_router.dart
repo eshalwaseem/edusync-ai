@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/auth/bloc/auth_bloc.dart';
@@ -24,7 +25,14 @@ class AppRouter {
       routes: [
         GoRoute(
           path: Routes.splash,
-          builder: (context, state) => const SplashPage(),
+          builder: (context, state) => BlocBuilder<AuthBloc, AuthState>(
+            bloc: auth,
+            builder: (context, authState) => SplashPage(
+              message: authState.profileError,
+              onRetry: () => auth.add(const AuthProfileRetried()),
+              onSignOut: () => auth.add(const AuthSignOutRequested()),
+            ),
+          ),
         ),
         GoRoute(
           path: Routes.login,

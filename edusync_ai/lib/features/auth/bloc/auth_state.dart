@@ -15,7 +15,8 @@ final class AuthState extends Equatable {
         mustChangePassword = false,
         isSigningIn = false,
         message = null,
-        notice = null;
+        notice = null,
+        profileError = null;
 
 
   const AuthState.unauthenticated({
@@ -24,10 +25,14 @@ final class AuthState extends Equatable {
     this.isSigningIn = false,
   })  : status = AuthStatus.unauthenticated,
         role = null,
-        mustChangePassword = false;
+        mustChangePassword = false,
+        profileError = null;
 
-  const AuthState.authenticated({this.role, this.mustChangePassword = false})
-      : status = AuthStatus.authenticated,
+  const AuthState.authenticated({
+    this.role,
+    this.mustChangePassword = false,
+    this.profileError,
+  })  : status = AuthStatus.authenticated,
         isSigningIn = false,
         message = null,
         notice = null;
@@ -38,7 +43,8 @@ final class AuthState extends Equatable {
         mustChangePassword = false,
         isSigningIn = false,
         message = null,
-        notice = null;
+        notice = null,
+        profileError = null;
 
   final AuthStatus status;
   final UserRole? role;
@@ -48,9 +54,19 @@ final class AuthState extends Equatable {
 
   final String? notice;
 
+  final String? profileError;
+
   bool get profileLoaded => status == AuthStatus.authenticated && role != null;
 
   @override
   List<Object?> get props =>
-      [status, role, mustChangePassword, isSigningIn, message, notice];
+      [
+        status,
+        role,
+        mustChangePassword,
+        isSigningIn,
+        message,
+        notice,
+        profileError,
+      ];
 }

@@ -28,6 +28,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthSignOutRequested>(_onSignOutRequested);
     on<AuthPasswordChanged>(_onPasswordChanged);
     on<AuthNewPasswordSaved>(_onNewPasswordSaved);
+    on<AuthProfileRetried>(_onProfileRetried);
     on<_AuthSessionChanged>(_onSessionChanged);
     on<_AuthProfileRequested>(_onProfileRequested);
     on<_AuthResetLinkReceived>(_onResetLinkReceived);
@@ -45,6 +46,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   StreamSubscription<bool>? _subscription;
   StreamSubscription<ResetLink>? _resetLinks;
 
+  bool _signingOut = false;
+
   static const genericError =
       'We could not sign you in. Check your details and try again.';
 
@@ -54,6 +57,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
 
   static const passwordResetDone =
       'Your password was changed. Sign in with your new password.';
+
+  static const sessionEnded =
+      'Your session has ended. Please sign in again.';
 
   static const identifyError =
       'We could not identify your university from this email. '
@@ -94,7 +100,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       final profile = await _profiles.fetchMe(universityCode: universityCode);
       final role = UserRole.fromApi(profile.role);
       if (role == null) {
-        await _signOutWith(emit, genericError);
+        await _signOutWith(emit, message: genericError);
         return;
       }
       emit(
@@ -104,9 +110,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         ),
       );
     } on ApiError catch (error) {
-      await _signOutWith(emit, _messageFor(error));
+      await _signOutWith(emit, message: _messageFor(error));
     } on FormatException {
-      await _signOutWith(emit, genericError);
+      await _signOutWith(emit, message: genericError);
     }
   }
 
@@ -121,7 +127,12 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     if (!event.hasSession) {
       _profiles.clear();
-      if (state.status != AuthStatus.unauthenticated || state.isSigningIn) {
+      if (_signingOut) return;
+      if (state.status == AuthStatus.authenticated) {
+        // The token could not be refreshed (AC-AUTH-5).
+        emit(const AuthState.unauthenticated(notice: sessionEnded));
+      } else if (state.status != AuthStatus.unauthenticated ||
+          state.isSigningIn) {
         emit(const AuthState.unauthenticated());
       }
       return;
@@ -140,9 +151,10 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
   ) async {
     try {
       final profile = await _profiles.fetchMe(refresh: true);
+      if (state.status != AuthStatus.authenticated) return;
       final role = UserRole.fromApi(profile.role);
       if (role == null) {
-        await _signOutWith(emit, genericError);
+        await _signOutWith(emit, message: genericError);
         return;
       }
       emit(
@@ -151,18 +163,40 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           mustChangePassword: profile.mustChangePassword,
         ),
       );
-    } on ApiError {
-      await _signOutWith(emit, genericError);
+    } on ApiError catch (error) {
+      if (state.status != AuthStatus.authenticated || !_gateway.hasSession) {
+        return;
+      }
+      if (_cannotCheckNow(error)) {
+        emit(AuthState.authenticated(profileError: error.message));
+      } else if (error.statusCode == 401) {
+        await _signOutWith(emit, notice: sessionEnded);
+      } else {
+        await _signOutWith(emit, message: genericError);
+      }
     } on FormatException {
-      await _signOutWith(emit, genericError);
+      await _signOutWith(emit, message: genericError);
     }
+  }
+
+  static bool _cannotCheckNow(ApiError error) =>
+      const {'timeout', 'network_error'}.contains(error.code) ||
+      (error.statusCode ?? 0) >= 500;
+
+  Future<void> _onProfileRetried(
+    AuthProfileRetried event,
+    Emitter<AuthState> emit,
+  ) async {
+    if (state.status != AuthStatus.authenticated || state.role != null) return;
+    emit(const AuthState.authenticated());
+    await _onProfileRequested(const _AuthProfileRequested(), emit);
   }
 
   Future<void> _onSignOutRequested(
     AuthSignOutRequested event,
     Emitter<AuthState> emit,
   ) =>
-      _signOutWith(emit, null);
+      _signOutWith(emit);
 
   void _onPasswordChanged(AuthPasswordChanged event, Emitter<AuthState> emit) {
     if (state.role != null) {
@@ -180,7 +214,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
         _profiles.clear();
         emit(const AuthState.resettingPassword());
       case ResetLink.invalid:
-        // Someone already signed in who taps an old link is not disturbed.
         if (state.status == AuthStatus.authenticated) return;
         emit(const AuthState.unauthenticated(message: resetLinkInvalid));
     }
@@ -191,15 +224,27 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthNewPasswordSaved event,
     Emitter<AuthState> emit,
   ) async {
-    _profiles.clear();
-    await _gateway.signOut();
-    emit(const AuthState.unauthenticated(notice: passwordResetDone));
+    await _signOutWith(emit, notice: passwordResetDone);
   }
 
-  Future<void> _signOutWith(Emitter<AuthState> emit, String? message) async {
+  Future<void> _signOutQuietly() async {
+    try {
+      await _gateway.signOut();
+    } on Object {
+      return;
+    }
+  }
+
+  Future<void> _signOutWith(
+    Emitter<AuthState> emit, {
+    String? message,
+    String? notice,
+  }) async {
     _profiles.clear();
-    await _gateway.signOut();
-    emit(AuthState.unauthenticated(message: message));
+    _signingOut = true;
+    await _signOutQuietly();
+    emit(AuthState.unauthenticated(message: message, notice: notice));
+    _signingOut = false;
   }
 
   @override

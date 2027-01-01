@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:edusync_ai/core/network/api_error.dart';
 import 'package:edusync_ai/features/auth/bloc/auth_bloc.dart';
@@ -237,6 +239,146 @@ void main() {
     );
   });
 
+  group('AC-AUTH-5: session across restarts (AUTH-12)', () {
+    const serverDown = ApiError(
+      code: 'internal_error',
+      message: 'Something went wrong. Please try again.',
+      statusCode: 503,
+    );
+    const expired = ApiError(
+      code: 'unauthorized',
+      message: 'Sign in again.',
+      statusCode: 401,
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'restarting offline keeps the user signed in and offers a retry',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.error = _offline;
+      },
+      build: build,
+      expect: () => [
+        AuthState.authenticated(profileError: _offline.message),
+      ],
+      verify: (_) => expect(gateway.signOutCalls, 0),
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a server error on restart also keeps the session',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.error = serverDown;
+      },
+      build: build,
+      expect: () => [
+        AuthState.authenticated(profileError: serverDown.message),
+      ],
+      verify: (_) => expect(gateway.signOutCalls, 0),
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      '"Try again" loads the profile once the connection is back',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.error = _offline;
+      },
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        profiles.error = null;
+        bloc.add(const AuthProfileRetried());
+      },
+      expect: () => [
+        AuthState.authenticated(profileError: _offline.message),
+        const AuthState.authenticated(),
+        const AuthState.authenticated(role: UserRole.student),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a token that cannot be refreshed returns to the login screen',
+      setUp: () => gateway = FakeAuthGateway(hasSession: true),
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        gateway.endSession();
+      },
+      expect: () => const [
+        AuthState.authenticated(role: UserRole.student),
+        AuthState.unauthenticated(notice: AuthBloc.sessionEnded),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a refresh failure while loading the profile is not shown twice',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.error = expired;
+      },
+      build: build,
+      act: (_) => gateway.endSession(),
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [
+        AuthState.unauthenticated(notice: AuthBloc.sessionEnded),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'a token the server no longer accepts ends the session',
+      setUp: () {
+        gateway = FakeAuthGateway(hasSession: true);
+        profiles.error = expired;
+      },
+      build: build,
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [
+        AuthState.unauthenticated(notice: AuthBloc.sessionEnded),
+      ],
+      verify: (_) => expect(gateway.signOutCalls, 1),
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'signing out does not say the session ended',
+      setUp: () => gateway = FakeAuthGateway(hasSession: true),
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const AuthSignOutRequested());
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [
+        AuthState.authenticated(role: UserRole.student),
+        AuthState.unauthenticated(),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'signing out offline still shows the login screen',
+      setUp: () => gateway = _OfflineSignOutGateway(),
+      build: build,
+      act: (bloc) async {
+        await Future<void>.delayed(Duration.zero);
+        bloc.add(const AuthSignOutRequested());
+      },
+      wait: const Duration(milliseconds: 10),
+      expect: () => const [
+        AuthState.authenticated(role: UserRole.student),
+        AuthState.unauthenticated(),
+      ],
+    );
+
+    blocTest<AuthBloc, AuthState>(
+      'no saved session starts on the login screen',
+      build: build,
+      expect: () => const <AuthState>[],
+      verify: (bloc) {
+        expect(bloc.state, const AuthState.unauthenticated());
+        expect(profiles.requestedCodes, isEmpty);
+      },
+    );
+  });
+
   group('AUTH-08: lockout and first-login password change', () {
     const locked = 'Too many failed attempts. Try again in 15 minutes.';
 
@@ -327,4 +469,15 @@ void main() {
       verify: (_) => expect(gateway.signOutCalls, 1),
     );
   });
+}
+
+/// Supabase removes the local session first, then the network call fails.
+class _OfflineSignOutGateway extends FakeAuthGateway {
+  _OfflineSignOutGateway() : super(hasSession: true);
+
+  @override
+  Future<void> signOut() async {
+    await super.signOut();
+    throw const SocketException('offline');
+  }
 }

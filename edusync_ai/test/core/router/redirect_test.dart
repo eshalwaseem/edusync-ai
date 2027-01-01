@@ -41,6 +41,13 @@ void main() {
       expect(resolveRedirect(s, Routes.splash), isNull);
     });
 
+    test('a restored session that could not be checked stays on the splash',
+        () {
+      const s = AuthState.authenticated(profileError: 'offline');
+      expect(resolveRedirect(s, Routes.student), Routes.splash);
+      expect(resolveRedirect(s, Routes.splash), isNull);
+    });
+
     test('each role lands on its own home after login', () {
       expect(
         resolveRedirect(

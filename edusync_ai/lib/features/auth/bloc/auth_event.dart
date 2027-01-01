@@ -39,6 +39,10 @@ final class AuthNewPasswordSaved extends AuthEvent {
   const AuthNewPasswordSaved();
 }
 
+final class AuthProfileRetried extends AuthEvent {
+  const AuthProfileRetried();
+}
+
 final class _AuthResetLinkReceived extends AuthEvent {
   const _AuthResetLinkReceived(this.link);
 

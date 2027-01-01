@@ -95,6 +95,37 @@ supabase db push                            # runs new files in migrations/
 Then run `seed.sql` and `tests/verify_s1_10.sql` in the SQL Editor.
 (`supabase db push` does not run the seed on a hosted project.)
 
+## Row-level security (RBAC-04, ODT-01)
+
+Row-level security (RLS) is the second layer behind the backend's checks (FR-047, SEC-04).
+Decision ODT-01 (#57): the backend verifies the token, then runs queries as the `authenticated`
+role with the user's id (`TenantDb`, TEN-04), so these policies apply to app data. Four
+endpoints use the owner connection on purpose (sign-in, university lookup, `GET /me`,
+`POST /me/password`); `backend/tests/test_tenant.py` fails if another one does.
+
+| Table | App users (`authenticated`) may | `anon` |
+|---|---|---|
+| `universities` | read their own university | nothing |
+| `profiles` | read their own row; an administrator reads their university's rows; update own `full_name` and `phone` only (AUTH-15) | nothing |
+| `university_domains` | nothing (read by the backend at sign-in) | nothing |
+| `university_sign_in_policies` | administrator: read, add, change their own university's row | nothing |
+
+Policies use `public.auth_university_id()` and `public.auth_user_role()`, which return nothing for
+an inactive account or a suspended university, so such users see no rows at all.
+
+**How it is checked in CI** (every pull request):
+- `verify_ten_01.sql`: every `public` table has RLS enabled and follows the tenant schema rules
+  (NFR-015), so a new table without RLS fails the build.
+- `isolation_ten_01.sql` and `isolation_rbac_04.sql`: for every table with a `university_id`,
+  found automatically, a student and an administrator of each university can neither read,
+  change nor delete a row of the other university, and `anon` gets nothing (AC-RBAC-3).
+- Per-table pytest: `test_sign_in_policy_db.py`, `test_profile_update_db.py`,
+  `test_tenant_isolation_db.py` (inserts and API calls).
+
+**A new table with university data needs:** `university_id uuid not null references universities`,
+RLS enabled, policies that compare `university_id` with `(select public.auth_university_id())`,
+and grants only for what the app may do. The tests above then cover it without changes.
+
 ## Auth settings for password reset (AUTH-11, ODT-03)
 
 These live only in the Supabase dashboard, so they are listed here. Do them in the dev

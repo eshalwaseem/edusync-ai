@@ -68,6 +68,8 @@ pytest --cov          # also shows test coverage; fails below 70% (NFR-028)
 One test runs against a real PostgreSQL and is skipped unless `TEST_DATABASE_URL` is set, e.g.
 `TEST_DATABASE_URL=postgresql://edusync:edusync_dev_password@localhost:5432/edusync pytest`.
 
+Load tests (Locust, pending approval in ODT-05) are run by hand: [loadtests/README.md](loadtests/README.md).
+
 ## Configuration
 
 Settings come from environment variables or a `.env` file in `backend/`.

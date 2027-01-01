@@ -1,10 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/navigation/role_navigation.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/models/form_status.dart';
 import '../../../shared/widgets/widgets.dart';
+import '../../auth/bloc/auth_bloc.dart';
+import '../../auth/models/user_role.dart';
+import '../../dashboard/widgets/home_widgets.dart';
 import '../cubit/edit_profile_cubit.dart';
 import '../cubit/profile_cubit.dart';
 import '../data/profile_repository.dart';
@@ -18,8 +22,12 @@ class ProfilePage extends StatelessWidget {
     final profile = context.select<ProfileCubit, UserProfile?>(
       (cubit) => cubit.state.profile,
     );
+    final role = UserRole.fromApi(profile?.role);
     return Scaffold(
       appBar: AppBar(title: const Text('My profile')),
+      bottomNavigationBar: role == null
+          ? null
+          : RoleBottomBar(role: role, current: profileTabId),
       body: profile == null
           ? const LoadingStateView()
           : BlocProvider(
@@ -129,6 +137,15 @@ class ProfileView extends StatelessWidget {
                       key: const Key('profile_save'),
                       onPressed: saving ? null : cubit.save,
                       child: Text(saving ? 'Saving…' : 'Save'),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton.icon(
+                      key: const Key('profile_sign_out'),
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Sign out'),
+                      onPressed: () => context
+                          .read<AuthBloc>()
+                          .add(const AuthSignOutRequested()),
                     ),
                   ],
                 ),

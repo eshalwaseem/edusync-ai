@@ -1,5 +1,6 @@
 import 'package:edusync_ai/core/navigation/role_navigation.dart';
 import 'package:edusync_ai/features/auth/bloc/auth_bloc.dart';
+import 'package:edusync_ai/features/auth/models/user_role.dart';
 import 'package:edusync_ai/features/dashboard/view/view.dart';
 import 'package:edusync_ai/features/dashboard/widgets/widgets.dart';
 import 'package:edusync_ai/features/profile/cubit/profile_cubit.dart';
@@ -13,7 +14,7 @@ import '../../helpers/fakes.dart';
 const _teacher = {'courses', 'materials', 'attendance', 'events'};
 const _student = {'courses', 'materials', 'assistant', 'records', 'events'};
 
-/// The exact menu of every kind of user, from the answer of GET /me
+/// The exact menu (bottom bar tabs and More items) of every kind of user, from the answer of GET /me
 /// (RBAC-T1, AC-RBAC-5). The same users as the backend's access matrix test.
 final _users = <String, (String, Map<String, dynamic>, Set<String>)>{
   'administrator': (
@@ -100,19 +101,24 @@ void main() {
   for (final user in _users.keys) {
     final menu = _users[user]!.$3;
 
-    testWidgets('$user: the menu shows exactly the items of the role',
+    testWidgets('$user: the bottom bar and More show exactly the items of the role',
         (tester) async {
+      final role = UserRole.fromApi(_users[user]!.$1)!;
       await show(
         tester,
-        const Scaffold(drawer: RoleDrawer(), body: SizedBox()),
+        Scaffold(
+          body: ListView(children: [RoleMoreSection(role: role)]),
+          bottomNavigationBar: RoleBottomBar(role: role, current: homeTabId),
+        ),
         user,
       );
-      tester.firstState<ScaffoldState>(find.byType(Scaffold)).openDrawer();
-      await tester.pumpAndSettle();
 
+      bool onScreen(String id) =>
+          find.byKey(Key('nav_$id')).evaluate().isNotEmpty ||
+          find.byKey(Key('tab_$id')).evaluate().isNotEmpty;
       final shown = {
         for (final item in navItems)
-          if (find.byKey(Key('nav_${item.id}')).evaluate().isNotEmpty) item.id,
+          if (onScreen(item.id)) item.id,
       };
       expect(shown, menu);
     });

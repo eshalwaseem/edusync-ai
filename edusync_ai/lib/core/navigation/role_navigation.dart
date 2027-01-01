@@ -207,3 +207,63 @@ NavItem? navItemFor(UserRole role, Responsibilities held, String id) {
 }
 
 String routeOf(UserRole role, NavItem item) => '${Routes.homeFor(role)}/${item.id}';
+
+/// One tab of the bottom bar. `home` and `profile` are there for everyone; the
+/// others are menu items, so a tab appears only if [navigationFor] allows it.
+class RoleTab {
+  const RoleTab({required this.id, required this.label, required this.icon});
+
+  final String id;
+  final String label;
+  final IconData icon;
+}
+
+const homeTabId = 'home';
+const profileTabId = 'profile';
+
+const _profileTab =
+    RoleTab(id: profileTabId, label: 'Profile', icon: Icons.person_outline);
+
+const _tabs = <UserRole, List<RoleTab>>{
+  UserRole.student: [
+    RoleTab(id: homeTabId, label: 'Home', icon: Icons.home_outlined),
+    RoleTab(id: 'courses', label: 'Courses', icon: Icons.menu_book_outlined),
+    RoleTab(id: 'assistant', label: 'AI Chat', icon: Icons.auto_awesome_outlined),
+    _profileTab,
+  ],
+  UserRole.teacher: [
+    RoleTab(id: homeTabId, label: 'Home', icon: Icons.home_outlined),
+    RoleTab(id: 'courses', label: 'Courses', icon: Icons.menu_book_outlined),
+    RoleTab(id: 'attendance', label: 'Attendance', icon: Icons.fact_check_outlined),
+    _profileTab,
+  ],
+  UserRole.universityAdmin: [
+    RoleTab(id: homeTabId, label: 'Overview', icon: Icons.dashboard_outlined),
+    RoleTab(id: 'users', label: 'Users', icon: Icons.people_outline),
+    RoleTab(id: 'structure', label: 'Structure', icon: Icons.account_tree_outlined),
+    _profileTab,
+  ],
+};
+
+List<RoleTab> tabsFor(UserRole role, Responsibilities held) => [
+      for (final tab in _tabs[role]!)
+        if (tab.id == homeTabId ||
+            tab.id == profileTabId ||
+            navItemFor(role, held, tab.id) != null)
+          tab,
+    ];
+
+/// The menu items that are not a tab; the home screen lists them under "More".
+List<NavItem> moreItemsFor(UserRole role, Responsibilities held) {
+  final tabIds = {for (final tab in tabsFor(role, held)) tab.id};
+  return [
+    for (final item in navigationFor(role, held))
+      if (!tabIds.contains(item.id)) item,
+  ];
+}
+
+String tabLocation(UserRole role, RoleTab tab) => switch (tab.id) {
+      homeTabId => Routes.homeFor(role),
+      profileTabId => Routes.profile,
+      _ => '${Routes.homeFor(role)}/${tab.id}',
+    };

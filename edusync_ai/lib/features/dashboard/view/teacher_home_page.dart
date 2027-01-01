@@ -19,7 +19,8 @@ class TeacherHomePage extends StatelessWidget {
         return cubit;
       },
       child: const RoleHomeView(
-        title: 'Teacher home',
+        role: UserRole.teacher,
+        portal: 'Faculty Portal',
         icon: Icons.co_present_outlined,
         emptyTitle: 'No assigned courses yet',
         emptyMessage: 'Your assigned courses, enrolled students and recent uploads will appear here.',

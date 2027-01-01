@@ -117,6 +117,7 @@ jobs:
       - name: Tenant isolation test (database)
         run: |
           psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_ten_01.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation_rbac_04.sql
 
       - name: Database tests (API)
         working-directory: backend
@@ -132,7 +133,7 @@ jobs:
         # The endpoint access report is shown on the summary page of the run.
         run: |
           ACCESS_REPORT="$GITHUB_STEP_SUMMARY" \
-            pytest -v tests/test_access_matrix_db.py
+            pytest -v tests/test_access_matrix_db.py tests/test_rls_db.py
 
   flutter:
     name: Flutter (Analyze & Test)
